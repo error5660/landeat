@@ -146,8 +146,9 @@ const View = (() => {
 
     // 공격 이펙트: battle.fx 를 처음 본 순간 도트 효과로 바꿈
     for (const f of B.fx) if (!fxSeen.has(f)) {
-      if (f.kind === "boom") { shake = .4; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
-      if (f.kind === "heal") { parts.push({ type: "heal", x: X(f.to), t: .5, max: .5 }); continue; }
+      if (f.kind === "boom") { Sound.sfx("boom"); shake = .4; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
+      if (f.kind === "heal") { Sound.sfx("heal"); parts.push({ type: "heal", x: X(f.to), t: .5, max: .5 }); continue; }
+      Sound.sfx(f.t > .3 ? "boom" : "hit");
       if (f.t > .3) shake = .25;
       if (f.t > .3) parts.push({ type: "wave", from: X(f.from), to: X(f.to), color: f.color, y: ground - 12, t: .45, max: .45 });
       else {

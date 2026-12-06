@@ -170,5 +170,11 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   const n = withDefaults(D, v2);
   assert(n.stages.length === 24 && n.stages[0].reward.xp === 7 && n.stages.at(-1).id === "e1" && n.stages[5].id === "s8", "v2 게시본에 새 스테이지 추가");
 }
+// ---- 스테이지별 배경음악 ----
+Object.assign(global, { addEventListener() {}, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } });
+const { Sound } = require("./audio.js");
+const track = id => Sound.stageTrack(D.stages.find(s => s.id === id), D);
+assert.deepStrictEqual(["s1", "s3", "s4", "s5", "s12", "s16", "s20", "s25", "e1"].map(track), ["battle", "swamp", "haunt", "boss", "haunt", "hard", "boss", "boss", "crystal"]);
+assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`music/${n}.mp3`)), "음악 파일이 모두 있음");
 assert.deepStrictEqual(validate(D), []);
 console.log("OK");

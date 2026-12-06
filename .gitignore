@@ -13,3 +13,5 @@
 !게임/CNAME
 !게임/bg/
 !게임/bg/*.webp
+!게임/music/
+!게임/music/*.mp3

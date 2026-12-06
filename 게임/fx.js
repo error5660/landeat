@@ -64,14 +64,14 @@ const FX = (() => {
     const capsule = layer.querySelector(".capsule"), hint = layer.querySelector("p"), [detail, close] = layer.querySelectorAll(".after button");
     let taps = 0;
     const open = () => {
-      layer.classList.add("open"); hint.textContent = best >= 3 ? "대박!!" : "획득!";
+      Sound.sfx("reveal"); layer.classList.add("open"); hint.textContent = best >= 3 ? "대박!!" : "획득!";
       for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.2 + Math.random() * .6), innerHeight * (.2 + Math.random() * .5), [color, "#fff", "#ffd54f"], 30 + best * 6, 190, layer), i * 180);
       burstAt(capsule, [color, "#fff"], 50, 220);
       detail.focus();
     };
     capsule.onclick = () => {
       if (layer.classList.contains("open")) return;
-      taps++;
+      taps++; Sound.sfx("tap");
       capsule.animate([{ transform: "rotate(0) scale(1)" }, { transform: "rotate(-18deg) scale(1.2)" }, { transform: "rotate(14deg) scale(1.1)" }, { transform: "rotate(0) scale(1)" }], 260);
       const r = capsule.getBoundingClientRect();
       burst(r.left + r.width / 2, r.top + r.height / 2, ["#fff", taps > 1 ? color : "#ffd54f"], 10 * taps, 60 + taps * 30, layer);

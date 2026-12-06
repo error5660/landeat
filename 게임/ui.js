@@ -160,7 +160,8 @@ function grow(change) {
 function upgrade(change, label) {
   let ok = false;
   grow(() => ok = change());
-  if (!ok) return;
+  if (!ok) return Sound.sfx("deny");
+  Sound.sfx("upgrade");
   FX.burstAt($("#hero .portrait") || $("#hero"), ["#ffd54f", "#fff", "#80deea"], 36, 140);
   FX.pop(label, $("#hero"));
 }
@@ -301,7 +302,7 @@ function start() {
   buttons = Array.from({ length: 8 }, (_, i) => {
     const s = B.deck[i];
     if (!s) { $("#deck").append(make("div", "slot empty")); return null; }
-    const spawn = el($("#deck"), "", () => !paused && B.spawn(i));
+    const spawn = el($("#deck"), "", () => { if (paused) return; Sound.sfx(B.spawn(i) ? "spawn" : "deny"); });
     spawn.className = "slot";
     const cool = make("span", "cool"), wait = make("span", "wait");
     spawn.append(portrait(s.def), make("span", "name", s.def.name), make("span", "cost", Art.img(Art.icon("coin")), String(s.def.cost)), cool, wait);
@@ -346,7 +347,7 @@ function hud() {
   // 보스: 처음 나타날 때 화면이 잠깐 어두워지고 이름이 뜸. 이후 위쪽에 체력바
   const boss = B.units.find(u => u.side === "enemy" && u.def.boss && u.hp > 0);
   if (boss && !B.bossSeen) {
-    B.bossSeen = true; banner("보스 등장: " + boss.def.name);
+    B.bossSeen = true; banner("보스 등장: " + boss.def.name); Sound.stinger("bossIntro");
     $("#dim").animate([{ opacity: 0 }, { opacity: .6, offset: .2 }, { opacity: .6, offset: .7 }, { opacity: 0 }], 1500);
   }
   $("#bossbar").hidden = !boss;
@@ -374,7 +375,14 @@ function hud() {
   });
 }
 
+// 지금 상황에 맞는 배경음악
+function mood() {
+  if (B) return B.result ? (B.result === "win" ? "win" : "lose") : Sound.stageTrack(B.stage, D);
+  if ($("#menu").hidden) return "lobby";
+  return ["deck", "grow", "codex"].includes(page) ? "prep" : "lobby";
+}
 function loop(now) {
+  Sound.music(mood());
   const dt = Math.min(.05, (now - last) / 1000 || 0);
   last = now;
   if (B) {
@@ -407,13 +415,13 @@ function loop(now) {
 }
 
 $("#start").onclick = start;
-addEventListener("pointerdown", e => { if (e.target.closest?.("#menu button:not(:disabled), #gate button")) FX.burst(e.clientX, e.clientY, ["#ffd54f", "#fff"], 8, 36); });
+addEventListener("pointerdown", e => { if (e.target.closest?.("#menu button:not(:disabled), #gate button")) Sound.sfx(e.target.closest("#back") ? "back" : "click"); if (e.target.closest?.("#menu button:not(:disabled), #gate button")) FX.burst(e.clientX, e.clientY, ["#ffd54f", "#fff"], 8, 36); });
 $("#back").onclick = back;
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
 document.querySelectorAll("[data-icon]").forEach(n => n.src = Art.icon(n.dataset.icon).toDataURL());
 document.querySelectorAll("[data-big]").forEach(n => n.getContext("2d").drawImage(Art.big(n.dataset.big), 0, 0));
-$("#wallet").onclick = () => !paused && B.upgradeWallet();
-$("#skill").onclick = () => !paused && B.useSkill();
+$("#wallet").onclick = () => !paused && Sound.sfx(B.upgradeWallet() ? "upgrade" : "deny");
+$("#skill").onclick = () => !paused && Sound.sfx(B.useSkill() ? "skill" : "deny");
 $("#pause").onclick = () => { if (!B.result) { paused = true; overlay("일시정지"); } };
 document.addEventListener("visibilitychange", () => { if (document.hidden && B && !B.result) { paused = true; overlay("일시정지"); } });
 // ---- 로그인·저장 ----
@@ -476,6 +484,10 @@ async function signedIn(u) {
   } catch (e) { console.error(e); screen("불러오지 못했습니다. 인터넷과 Firebase 설정을 확인해 주세요", "retry"); }
 }
 $("#login").onclick = () => account.signIn().catch(e => $("#msg").textContent = "로그인 실패: " + (e.code || e.message));
+const soundLabels = () => { $("#set-sfx").textContent = "효과음 · " + (Sound.on.sfx ? "켬" : "끔"); $("#set-music").textContent = "음악 · " + (Sound.on.music ? "켬" : "끔"); };
+$("#set-sfx").onclick = () => { Sound.set("sfx", !Sound.on.sfx); soundLabels(); Sound.sfx("click"); };
+$("#set-music").onclick = () => { Sound.set("music", !Sound.on.music); soundLabels(); };
+soundLabels();
 $("#logout").onclick = () => account.signOut();
 // ---- 계정 초기화: 되돌릴 수 없음, 24시간에 RESET_LIMIT번까지 ----
 function resetInfo() {
