@@ -1,0 +1,116 @@
+// 성장 규칙만 담당 (화면 없음). 진행 상태: {xp, gems(가차 재화), mats, playerXp, chars:{id:{lv,plus,form,dup,own}}, power:{max,regen}}
+const Growth = (() => {
+  // 저장 문서에 없는 값은 기본값 (4단계 이전 계정 포함)
+  const state = u => ({ xp: u.xp || 0, gems: u.gems ?? 300, mats: u.mats || 0, playerXp: u.playerXp || 0,
+    chars: structuredClone(u.chars || {}), power: { max: 0, regen: 0, ...u.power } });
+  const char = (u, id) => ({ lv: 1, plus: 0, form: 1, dup: 0, ...u.chars[id] });
+  const playerLevel = (D, u) => 1 + Math.floor(u.playerXp / D.config.player.xpPerLevel);
+  // 보유: 시작 캐릭터, 클리어 보상(기록에서 계산), 가차
+  const owned = (u, def) => !!(def.start || (def.unlock && u.clears?.[def.unlock] > 0) || char(u, def.id).own);
+  // n회 뽑기. 재화가 모자라면 null
+  function pull(D, u, n, rand = Math.random) {
+    const g = D.config.gacha;
+    if (u.gems < g.cost * n) return null;
+    u.gems -= g.cost * n;
+    const rates = Object.entries(g.rates).filter(([grade]) => D.characters.some(c => c.grade === grade));
+    const total = rates.reduce((a, [, r]) => a + r, 0);
+    return Array.from({ length: n }, () => {
+      let x = rand() * total;
+      const grade = (rates.find(([, r]) => (x -= r) < 0) || rates[rates.length - 1])[0];
+      const list = D.characters.filter(c => c.grade === grade), def = list[Math.floor(rand() * list.length)];
+      const c = char(u, def.id), dup = owned(u, def);
+      u.chars[def.id] = dup ? { ...c, dup: c.dup + 1 } : { ...c, own: true };
+      return { def, dup };
+    });
+  }
+  function exchange(D, u, id) {
+    const c = char(u, id);
+    if (c.dup < 1) return false;
+    u.xp += D.config.gacha.exchange[D.characters.find(d => d.id === id).grade];
+    u.chars[id] = { ...c, dup: c.dup - 1 };
+    return true;
+  }
+  // 플레이어 레벨별 캐릭터 일반 레벨 제한: 표의 점 사이를 직선으로 이음
+  function levelCap(D, u) {
+    const pl = playerLevel(D, u), t = D.config.player.caps;
+    const i = t.findIndex(p => p[0] > pl);
+    if (i < 0) return Math.min(D.config.growth.maxLevel, t[t.length - 1][1]);
+    const [a, x] = t[i - 1], [b, y] = t[i];
+    return Math.floor(x + (y - x) * (pl - a) / (b - a));
+  }
+  // 1레벨 기본치에 대한 배수 (합연산)
+  function mult(D, lv, plus) {
+    const g = D.config.growth;
+    let m = 1;
+    for (let l = 2; l <= lv; l++) m += g.segments.find(s => l <= s.upTo).rate;
+    return m + g.plusRate * plus;
+  }
+  // 성장·진화가 반영된 캐릭터 정의
+  function grown(D, u, def) {
+    const c = char(u, def.id);
+    const out = { ...def, form: c.form, mez: [...def.mez] };
+    let hp = mult(D, c.lv, c.plus), atk = hp;
+    for (let f = 2; f <= c.form; f++) {
+      const e = { ...D.config.evolution.forms[f], ...(def.forms || {})[f] };
+      if (f === c.form) { hp *= e.hpMult; atk *= e.atkMult; }
+      for (const k of ["name", "color", "image"]) if (e[k]) out[k] = e[k];
+      // 같은 종류의 메즈는 새 값으로 교체
+      for (const m of e.mez || []) out.mez = [...out.mez.filter(o => o.type !== m.type), m];
+    }
+    out.hp = Math.round(def.hp * hp); out.atk = Math.round(def.atk * atk);
+    return out;
+  }
+  // 전투에 넘길 데이터: 캐릭터 성장 + 지갑 영구 파워업
+  function battleData(D, u) {
+    const w = D.config.wallet, p = D.config.power;
+    return { ...D, characters: D.characters.map(c => grown(D, u, c)),
+      config: { ...D.config, wallet: { ...w, max: w.max + p.max.add * u.power.max, regen: w.regen + p.regen.add * u.power.regen } } };
+  }
+  const levelCost = (D, lv) => D.config.growth.cost + D.config.growth.costPerLevel * (lv - 1);
+  function levelUp(D, u, id) {
+    const c = char(u, id), cost = levelCost(D, c.lv);
+    if (c.lv >= levelCap(D, u) || u.xp < cost) return false;
+    u.xp -= cost; u.playerXp += D.config.player.xpPerCharLevel;
+    u.chars[id] = { ...c, lv: c.lv + 1 };
+    return true;
+  }
+  function usePlus(D, u, id) {
+    const c = char(u, id);
+    if (c.dup < 1 || c.plus >= D.config.growth.maxPlus) return false;
+    u.chars[id] = { ...c, dup: c.dup - 1, plus: c.plus + 1 };
+    return true;
+  }
+  // 다음 진화 조건 (3형태면 null)
+  function nextForm(D, u, id) {
+    const form = char(u, id).form + 1, e = D.config.evolution.forms[form];
+    return e ? { form, lv: e.lv, mats: e.mats } : null;
+  }
+  function evolve(D, u, id) {
+    const c = char(u, id), n = nextForm(D, u, id);
+    if (!n || c.lv < n.lv || u.mats < n.mats) return false;
+    u.mats -= n.mats;
+    u.chars[id] = { ...c, form: n.form };
+    return true;
+  }
+  const powerCost = (D, u, key) => u.power[key] >= D.config.power[key].levels ? null
+    : D.config.power[key].cost * (u.power[key] + 1);
+  function powerUp(D, u, key) {
+    const cost = powerCost(D, u, key);
+    if (cost === null || u.xp < cost) return false;
+    u.xp -= cost; u.power[key]++;
+    return true;
+  }
+  // first=첫 클리어면 stage.first 보상을 더함
+  function reward(u, stage, first, rand = Math.random) {
+    const got = { xp: 0, gems: 0, playerXp: 0, mats: 0 };
+    for (const r of [stage.reward, first && stage.first]) {
+      if (!r) continue;
+      for (const k of ["xp", "gems", "playerXp"]) got[k] += r[k] || 0;
+      if (r.mats && rand() < r.mats.chance) got.mats += r.mats.count;
+    }
+    for (const k in got) u[k] += got[k];
+    return got;
+  }
+  return { state, owned, pull, exchange, char, playerLevel, levelCap, mult, grown, battleData, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
+})();
+if (typeof module !== "undefined") module.exports = Growth;

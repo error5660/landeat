@@ -1,0 +1,72 @@
+// 게임 데이터 (모든 수치는 임시값. 나중에 편집기/Firestore가 이 형식 그대로 읽고 씀 — 순수 JSON만 사용)
+// 거리: px(전장 길이 = field), 시간: 초
+// 유닛 공통: id, name, color, hp, atk, range(사거리), interval(공격 주기), speed(px/초)
+//   attack: "single" | "area"(대상 중심 splash 반경) | "far"(band:[최소,최대] 거리 구간 전부)
+//   mez: [{type:"push"|"stop"|"slow"|"weaken"|"disable", chance:0~1, value:거리 또는 감소율, duration:초}]
+// 캐릭터: grade(등급), start?(처음 보유), unlock?(그 스테이지 첫 클리어 보상), role, cost, cooldown(재생산), active?:{name,cooldown,mult(공격력 배수),radius}
+// 적: bounty(처치 보상), immune:[메즈 type]
+// 진화 형태별 추가 효과: 캐릭터 forms:{2|3:{hpMult,atkMult,color,mez}} (없으면 config.evolution.forms 값)
+// 스테이지 보상 reward:{xp(경험치 재화), playerXp, mats?:{chance,count}(진화 재료)}
+// 스테이지: mode("main" 메인 스토리=순서대로 | "explore" 지역 탐사 | "special" 특별 작전=자유), baseHp(적 기지), limit(동시에 살아있는 아군 수), waves:[{enemy,at,count,every,hpMult,atkMult}]
+// 편집기에서 추가: size(그림 크기 배수), desc, image·sound(assets 문서 id), 스테이지 desc/difficulty/allyHp/first(첫 클리어 추가 보상), waves[].baseBelow(적 기지 %), config.sounds
+const GAME_DATA = {
+  version: 1,
+  config: {
+    field: 1000,
+    playerBase: { hp: 2000, hpPerLevel: 200 },          // 플레이어 레벨로만 증가
+    wallet: { start: 50, max: 500, regen: 25, levels: 8, maxPerLevel: 250, regenPerLevel: 8, upCost: 120, upCostPerLevel: 120 },
+    // 성장·진화 (수치는 임시값)
+    growth: { maxLevel: 90, maxPlus: 30, plusRate: 0.2, cost: 50, costPerLevel: 10, segments: [{ upTo: 60, rate: 0.2 }, { upTo: 80, rate: 0.1 }, { upTo: 90, rate: 0.05 }] },
+    evolution: { forms: { 2: { lv: 40, mats: 0, hpMult: 1.2, atkMult: 1.2 }, 3: { lv: 60, mats: 3, hpMult: 1.5, atkMult: 1.5 } } },
+    player: { xpPerLevel: 100, xpPerCharLevel: 10, caps: [[1, 10], [30, 20], [100, 80], [120, 90]] },   // caps=[플레이어 레벨, 캐릭터 제한]
+    // 가차: rates=등급별 확률(%), exchange=중복 1장 교환 경험치 (일반은 가차에 안 나옴)
+    gacha: { cost: 100, rates: { 희귀: 59.7, 영웅: 25, 신화: 10, 전설: 5, 리텍: 0.3 },
+      exchange: { 일반: 50, 고급: 100, 희귀: 200, 영웅: 500, 신화: 1000, 전설: 2000, 리텍: 5000 } },
+    power: { max: { levels: 10, add: 50, cost: 200 }, regen: { levels: 10, add: 3, cost: 200 } },     // 비용 = cost × 다음 단계
+  },
+  baseSkills: [
+    { id: "shock",  name: "충격파",    cooldown: 30, uses: 2, power: 150, range: 400 },   // power=밀리는 거리, 면역 무시
+    { id: "zap",    name: "전기 방전", cooldown: 30, uses: 2, power: 250, range: 400 },   // power=피해
+    { id: "heal",   name: "회복",      cooldown: 35, uses: 2, power: 300 },
+    { id: "boost",  name: "가속 장치", cooldown: 40, uses: 1, power: 1.6, duration: 8 },  // power=이속·공속 배수
+  ],
+  characters: [
+    { id: "prof",    name: "교수님",            grade: "리텍", role: "특수형",   color: "#7e57c2", cost: 300, cooldown: 12, hp: 450,  atk: 120, range: 280, interval: 2.4, speed: 30, attack: "far", band: [100, 280], mez: [{ type: "disable", chance: 0.5, duration: 5 }], active: { name: "기말고사", cooldown: 20, mult: 2, radius: 250 }, forms: { 3: { mez: [{ type: "stop", chance: 0.2, duration: 1.5 }] } } },
+    { id: "dudu",    name: "고슴도치 두두",     grade: "일반", start: true, role: "고기방패", color: "#a1887f", cost: 50,  cooldown: 2,  hp: 220,  atk: 15,  range: 30,  interval: 1.2, speed: 50, attack: "single", mez: [], forms: { 3: { mez: [{ type: "push", chance: 0.2, value: 30 }] } } },
+    { id: "lais",    name: "라이스트뤼고네스",  grade: "일반", unlock: "s2", role: "방어형",   color: "#546e7a", cost: 200, cooldown: 7,  hp: 1400, atk: 45,  range: 45,  interval: 1.8, speed: 28, attack: "area", splash: 50, mez: [{ type: "push", chance: 0.25, value: 60 }], forms: { 3: { mez: [{ type: "slow", chance: 0.3, value: 0.4, duration: 3 }] } } },
+    { id: "einstein",name: "어인슈타인",        grade: "영웅", role: "메즈",     color: "#26c6da", cost: 250, cooldown: 10, hp: 380,  atk: 60,  range: 200, interval: 2.0, speed: 35, attack: "single", mez: [{ type: "stop", chance: 0.4, duration: 2 }], forms: { 3: { mez: [{ type: "slow", chance: 0.5, value: 0.5, duration: 3 }] } } },
+    { id: "locke",   name: "로크",              grade: "희귀", role: "돌격형",   color: "#ef5350", cost: 150, cooldown: 5,  hp: 500,  atk: 110, range: 40,  interval: 1.1, speed: 70, attack: "single", mez: [], forms: { 3: { mez: [{ type: "push", chance: 0.2, value: 40 }] } } },
+    { id: "kimjang", name: "김장철",            grade: "희귀", role: "메즈",     color: "#d84315", cost: 175, cooldown: 8,  hp: 420,  atk: 50,  range: 110, interval: 1.7, speed: 40, attack: "area", splash: 60, mez: [{ type: "slow", chance: 0.6, value: 0.5, duration: 4 }], forms: { 3: { mez: [{ type: "weaken", chance: 0.4, value: 0.3, duration: 4 }] } } },
+    { id: "udej",    name: "우데조셉축스",      grade: "신화", role: "돌격형",   color: "#66bb6a", cost: 350, cooldown: 14, hp: 900,  atk: 220, range: 60,  interval: 2.2, speed: 45, attack: "area", splash: 70, mez: [], active: { name: "전력 돌파", cooldown: 18, mult: 3, radius: 120 }, forms: { 3: { mez: [{ type: "stop", chance: 0.2, duration: 1 }] } } },
+    { id: "son",     name: "송훙민",            grade: "전설", role: "특수형",   color: "#42a5f5", cost: 225, cooldown: 9,  hp: 400,  atk: 130, range: 170, interval: 1.6, speed: 80, attack: "single", mez: [{ type: "push", chance: 0.3, value: 40 }], active: { name: "감아차기", cooldown: 15, mult: 4, radius: 60 }, forms: { 3: { mez: [{ type: "stop", chance: 0.2, duration: 1 }] } } },
+    { id: "buzz",    name: "버즈",              grade: "일반", unlock: "s1", role: "메즈",     color: "#fbc02d", cost: 125, cooldown: 6,  hp: 300,  atk: 40,  range: 140, interval: 1.4, speed: 55, attack: "single", mez: [{ type: "weaken", chance: 0.6, value: 0.4, duration: 5 }], forms: { 3: { mez: [{ type: "disable", chance: 0.3, duration: 3 }] } } },
+    { id: "shin",    name: "신태일",            grade: "일반", start: true, role: "고기방패", color: "#ec407a", cost: 100, cooldown: 4,  hp: 600,  atk: 25,  range: 35,  interval: 1.5, speed: 40, attack: "single", mez: [], forms: { 3: { mez: [{ type: "weaken", chance: 0.3, value: 0.3, duration: 3 }] } } },
+  ],
+  enemies: [
+    { id: "slime",  name: "말랑이",   color: "#8bc34a", hp: 200,  atk: 20,  range: 30,  interval: 1.3, speed: 35, bounty: 25,  attack: "single", mez: [], immune: [] },
+    { id: "rat",    name: "들쥐",     color: "#9e9e9e", hp: 120,  atk: 25,  range: 30,  interval: 0.9, speed: 75, bounty: 20,  attack: "single", mez: [], immune: [] },
+    { id: "crow",   name: "까마귀",   color: "#37474f", hp: 260,  atk: 45,  range: 150, interval: 1.8, speed: 40, bounty: 40,  attack: "single", mez: [], immune: [] },
+    { id: "boar",   name: "멧돼지",   color: "#795548", hp: 650,  atk: 70,  range: 40,  interval: 1.6, speed: 50, bounty: 70,  attack: "single", mez: [{ type: "push", chance: 0.4, value: 50 }], immune: [] },
+    { id: "frog",   name: "독두꺼비", color: "#689f38", hp: 450,  atk: 40,  range: 130, interval: 1.7, speed: 30, bounty: 60,  attack: "area", splash: 50, mez: [{ type: "slow", chance: 0.5, value: 0.5, duration: 4 }], immune: ["slow"] },
+    { id: "golem", size: 1.6,  name: "돌덩이",   color: "#607d8b", hp: 2000, atk: 90,  range: 45,  interval: 2.4, speed: 18, bounty: 150, attack: "area", splash: 60, mez: [], immune: ["push"] },
+    { id: "ghost",  name: "유령",     color: "#b0bec5", hp: 500,  atk: 60,  range: 100, interval: 2.0, speed: 45, bounty: 80,  attack: "single", mez: [{ type: "stop", chance: 0.3, duration: 1.5 }], immune: ["stop"] },
+    { id: "witch",  name: "마녀",     color: "#8e24aa", hp: 550,  atk: 80,  range: 300, interval: 3.0, speed: 25, bounty: 110, attack: "far", band: [120, 300], mez: [{ type: "weaken", chance: 0.5, value: 0.4, duration: 5 }], immune: ["weaken"] },
+    { id: "jammer", name: "방해꾼",   color: "#ff7043", hp: 700,  atk: 55,  range: 80,  interval: 1.8, speed: 40, bounty: 100, attack: "single", mez: [{ type: "disable", chance: 0.5, duration: 4 }], immune: ["disable"] },
+    { id: "boss", size: 1.6,   name: "대왕",     color: "#b71c1c", hp: 5000, atk: 220, range: 90,  interval: 3.0, speed: 20, bounty: 400, attack: "area", splash: 90, mez: [{ type: "push", chance: 0.5, value: 80 }], immune: ["push", "stop"] },
+  ],
+  stages: [
+    { id: "s1", mode: "main", name: "1. 앞마당", baseHp: 1500, limit: 15, reward: { gems: 100, xp: 200, playerXp: 100 }, waves: [
+      { enemy: "slime", at: 4, count: 12, every: 6 }, { enemy: "rat", at: 25, count: 6, every: 8 }] },
+    { id: "s2", mode: "main", name: "2. 뒷골목", baseHp: 2500, limit: 15, reward: { gems: 100, xp: 350, playerXp: 150 }, waves: [
+      { enemy: "slime", at: 3, count: 20, every: 5 }, { enemy: "rat", at: 10, count: 15, every: 5 }, { enemy: "crow", at: 25, count: 8, every: 9 }] },
+    { id: "s3", mode: "main", name: "3. 늪지대", baseHp: 3500, limit: 12, reward: { gems: 100, xp: 500, playerXp: 200 }, waves: [
+      { enemy: "slime", at: 3, count: 20, every: 5, hpMult: 1.3, atkMult: 1.2 }, { enemy: "frog", at: 20, count: 8, every: 12 }, { enemy: "boar", at: 35, count: 6, every: 15 }, { enemy: "golem", at: 60, count: 2, every: 30 }] },
+    { id: "s4", mode: "main", name: "4. 폐가", baseHp: 4500, limit: 12, reward: { gems: 100, xp: 700, playerXp: 250 }, waves: [
+      { enemy: "rat", at: 3, count: 25, every: 4, hpMult: 1.5, atkMult: 1.3 }, { enemy: "ghost", at: 15, count: 10, every: 10 }, { enemy: "witch", at: 30, count: 5, every: 18 }, { enemy: "jammer", at: 45, count: 5, every: 18 }] },
+    { id: "s5", mode: "main", name: "5. 대왕의 성", baseHp: 6000, limit: 10, reward: { gems: 100, xp: 1000, playerXp: 300 }, waves: [
+      { enemy: "slime", at: 3, count: 40, every: 4, hpMult: 1.8, atkMult: 1.5 }, { enemy: "boar", at: 20, count: 10, every: 14 }, { enemy: "witch", at: 40, count: 5, every: 20 }, { enemy: "golem", at: 50, count: 4, every: 30 }, { enemy: "boss", at: 90, count: 1, every: 1 }] },
+    { id: "e1", mode: "explore", name: "탐사. 진화의 동굴", baseHp: 3000, limit: 12, reward: { gems: 100, xp: 200, playerXp: 100, mats: { chance: 1, count: 1 } }, waves: [
+      { enemy: "slime", at: 3, count: 20, every: 5 }, { enemy: "boar", at: 20, count: 6, every: 14 }, { enemy: "golem", at: 45, count: 2, every: 30 }] },
+  ],
+};
+if (typeof module !== "undefined") module.exports = GAME_DATA;

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>땅따먹기 편집기</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 15px/1.5 system-ui, sans-serif; background: #f4f5f9; color: #1d2233; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { background: #fff; border: 1px solid #c3c8da; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: #3b5bdb; }
+  button.on { background: #3b5bdb; border-color: #3b5bdb; color: #fff; }
+  button.main { background: #2b7a3b; border-color: #2b7a3b; color: #fff; }
+  button.danger { color: #c92a2a; }
+  input, select, textarea { background: #fff; border: 1px solid #c3c8da; border-radius: 6px; padding: 5px 8px; width: 100%; }
+  input[type=checkbox] { width: 20px; height: 20px; }
+  input[type=color] { height: 36px; padding: 2px; }
+  header { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #dde0ea; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; z-index: 2; }
+  header .space { flex: 1; }
+  #status { padding: 6px 12px; white-space: pre-line; }
+  main { display: flex; gap: 12px; padding: 0 12px 40px; align-items: flex-start; }
+  #list { width: 230px; display: flex; flex-direction: column; gap: 4px; flex: none; }
+  #list > button { text-align: left; }
+  #form { flex: 1; min-width: 0; max-width: 820px; }
+  fieldset { background: #fff; border: 1px solid #dde0ea; border-radius: 10px; padding: 12px; margin-bottom: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; min-width: 0; }
+  legend { font-weight: 700; padding: 0 4px; }
+  label { display: flex; flex-direction: column; font-size: 13px; color: #4a5170; min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
+  .item { border-bottom: 1px solid #e8eaf2; padding-bottom: 8px; }
+  .item label { width: 130px; }
+  img.thumb { width: 48px; height: 48px; object-fit: contain; }
+  [hidden] { display: none !important; }
+  @media (max-width: 640px) { main { flex-direction: column; } #list { width: 100%; max-height: 30dvh; overflow: auto; } #form { width: 100%; } }
+</style>
+</head>
+<body>
+<header id="tabs" hidden></header>
+<div id="status" role="status">불러오는 중…</div>
+<p style="padding:0 12px"><button id="login" hidden>구글로 로그인</button></p>
+<main hidden><nav id="list"></nav><div id="form"></div></main>
+<script src="data.js"></script>
+<script src="firebase-config.js"></script>
+<script src="account.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

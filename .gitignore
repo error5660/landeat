@@ -1,0 +1,10 @@
+# 게임 파일만 올림 (기획서·결정 사항 등은 제외)
+*
+!.gitignore
+!firestore.rules
+!.github/
+!.github/**
+!게임/
+!게임/*.js
+!게임/index.html
+!게임/editor.html

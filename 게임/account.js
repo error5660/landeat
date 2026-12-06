@@ -1,0 +1,56 @@
+// 로그인·저장. 문서: users/{uid} = {nickname, deck, skill, clears:{스테이지id: 횟수}, 성장 상태(growth.js)}
+//                   nicknames/{닉네임} = {uid}  (중복 금지)
+// 최초 클리어 기록 = 횟수 1 이상, 반복 클리어 = 횟수
+const NICK_RE = /^[가-힣a-zA-Z0-9]{2,10}$/;
+// 메인 스토리(mode "main")는 앞의 것을 깨야 열림. 지역 탐사·특별 작전은 항상 열림
+function isOpen(stages, stage, clears) {
+  if (stage.mode !== "main") return true;
+  const main = stages.filter(s => s.mode === "main"), i = main.indexOf(stage);
+  return i === 0 || clears[main[i - 1].id] > 0;
+}
+
+async function createAccount(config) {
+  const url = "https://www.gstatic.com/firebasejs/10.14.1/firebase-";
+  const [app, au, fs] = await Promise.all(["app", "auth", "firestore-lite"].map(m => import(url + m + ".js")));
+  const a = app.initializeApp(config), auth = au.getAuth(a), db = fs.getFirestore(a);
+  // 재화는 증감분으로 저장해 관리자의 지급·회수를 덮어쓰지 않음
+  const inc = delta => Object.fromEntries(Object.entries(delta).map(([k, v]) => [k, fs.increment(v)]));
+  const me = () => fs.doc(db, "users", auth.currentUser.uid);
+  return {
+    onUser: fn => au.onAuthStateChanged(auth, fn),
+    signIn: () => au.signInWithPopup(auth, new au.GoogleAuthProvider()), // popup: redirect 는 github.io 에서 깨짐
+    signOut: () => au.signOut(auth),
+    load: async () => (await fs.getDoc(me())).data() || null,
+    async create(nickname, data) {
+      const nick = fs.doc(db, "nicknames", nickname.toLowerCase());
+      if ((await fs.getDoc(nick)).exists()) throw new Error("이미 있는 닉네임입니다");
+      // 동시에 같은 이름을 만들면 보안 규칙이 뒤의 것을 거부함
+      await fs.writeBatch(db).set(nick, { uid: auth.currentUser.uid }).set(me(), { ...data, nickname }).commit();
+    },
+    uid: () => auth.currentUser.uid,
+    // 게시된 게임 데이터: game/main {json} (Firestore 는 중첩 배열을 못 담아 문자열로 저장)
+    async loadGame() { const d = (await fs.getDoc(fs.doc(db, "game", "main"))).data(); return d ? JSON.parse(d.json) : null; },
+    loadAsset: async id => (await fs.getDoc(fs.doc(db, "assets", id))).data()?.data,
+    // ---- 관리자 전용 (권한은 firestore.rules 가 확인) ----
+    isAdmin: async () => (await fs.getDoc(fs.doc(db, "admins", auth.currentUser.uid))).exists(),
+    async publish(data, assets) {
+      for (const [id, url] of Object.entries(assets)) {
+        const ref = fs.doc(db, "assets", id);
+        if (!(await fs.getDoc(ref)).exists()) await fs.setDoc(ref, { data: url });
+      }
+      const main = fs.doc(db, "game", "main"), old = (await fs.getDoc(main)).data();
+      if (old) await fs.setDoc(fs.doc(db, "game", "backup"), old);   // 직전 게시본 보관
+      await fs.setDoc(main, { json: JSON.stringify(data), at: Date.now() });
+    },
+    async loadBackup() { const d = (await fs.getDoc(fs.doc(db, "game", "backup"))).data(); return d ? JSON.parse(d.json) : null; },
+    users: async () => (await fs.getDocs(fs.collection(db, "users"))).docs.map(d => ({ uid: d.id, ...d.data() })),
+    adminSet: (uid, values) => fs.updateDoc(fs.doc(db, "users", uid), values),
+    saveSettings: (deck, skill) => fs.updateDoc(me(), { deck, skill }),
+    saveProgress: (progress, delta) => fs.updateDoc(me(), { ...progress, ...inc(delta) }),
+    // 클리어 횟수와 보상을 한 번에 저장
+    recordClear: (id, progress, delta) => fs.updateDoc(me(), { ...progress, ...inc(delta), ["clears." + id]: fs.increment(1) }),
+  };
+}
+// 게시본·초안에 없는 설정값은 코드의 기본값으로 채움
+function withDefaults(base, data) { return { ...base, ...data, config: { ...base.config, ...data.config } }; }
+if (typeof module !== "undefined") module.exports = { isOpen, NICK_RE };
