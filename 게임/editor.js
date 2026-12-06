@@ -35,6 +35,7 @@ if (typeof document !== "undefined") {
   const TABS = { stages: "스테이지", characters: "캐릭터", enemies: "적", baseSkills: "기지 기술", config: "게임 수치", users: "유저 관리" };
   let account = null, D = null, files = {}, tab = "stages", index = 0, users = [];
 
+  Art.onLoad = () => { if (D) render(); };
   const say = t => $("#status").textContent = t;
   function keep() {
     try { localStorage.setItem("ttang-draft", JSON.stringify({ data: D, assets: files })); }

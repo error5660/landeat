@@ -27,6 +27,7 @@ function play(id) {
   played[id] = performance.now();
   a.cloneNode().play().catch(() => {});
 }
+Art.onLoad = () => { if (!$("#menu").hidden) menu(); };   // 늦게 도착한 배경 그림
 const pick = { stage: D.stages[0].id, deck: D.characters.filter(c => c.start).map(c => c.id), skill: D.baseSkills[0].id };
 let account = null, user = { ...Growth.state({}), clears: {} }, B = null, paused = false, last = 0, buttons = [];
 
