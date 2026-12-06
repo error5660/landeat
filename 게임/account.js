@@ -61,7 +61,7 @@ const recentResets = (resets = [], now = Date.now()) => resets.filter(t => now -
 function migrate(base, data) {
   const v = data.version || 1;
   const byId = (list, id) => list.find(x => x.id === id);
-  if (v >= 2) return { ...data, version: base.version, stages: addStages(base, data) };
+  if (v >= 2) return { ...data, version: base.version, enemies: addMissing(base.enemies, data.enemies), characters: addMissing(base.characters, data.characters).map(c => { const b = base.characters.find(x => x.id === c.id); return b?.dropPity && c.dropPity === undefined ? { ...c, dropPity: b.dropPity } : c; }), stages: addStages(base, data) };
   const enemies = data.enemies.map(e => ({ ...Object.fromEntries(["desc", "ability", "look", "boss"].filter(k => byId(base.enemies, e.id)?.[k] !== undefined).map(k => [k, byId(base.enemies, e.id)[k]])), ...e }));
   for (const e of base.enemies) if (!byId(enemies, e.id)) enemies.push(structuredClone(e));
   const characters = data.characters.map(c => {
@@ -73,8 +73,10 @@ function migrate(base, data) {
     return out;
   });
   const stages = data.stages.map(s => { const b = byId(base.stages, s.id); return b ? { ...s, reward: structuredClone(b.reward), first: structuredClone(b.first) } : s; });
-  return { ...data, version: base.version, enemies, characters, stages: addStages(base, { ...data, stages }) };
+  return { ...data, version: base.version, enemies, characters: addMissing(base.characters, characters), stages: addStages(base, { ...data, stages }) };
 }
+// 코드에 새로 생긴 캐릭터를 게시본에 추가
+const addMissing = (base, list) => [...list, ...base.filter(x => !list.some(y => y.id === x.id)).map(x => structuredClone(x))];
 // 코드에 새로 생긴 스테이지를 게시본에 추가 (메인은 마지막 메인 스테이지 뒤, 나머지는 끝)
 function addStages(base, data) {
   const stages = [...data.stages];

@@ -78,6 +78,12 @@ const View = (() => {
     // 포격·강타 예고 범위: 시간이 지날수록 진해짐
     for (const u of B.units) if (u.charge) {
       const c = u.charge, q = 1 - c.t / c.max, cx = X(c.x), rx = c.r * sc;
+      if (c.kind === "snipe") {   // 저격: 조준선과 표적 표시
+        const tx = X(c.target.x), blink = Math.floor(c.t * 10) % 2;
+        g.strokeStyle = `rgba(255, 23, 68, ${.3 + q * .6})`; g.lineWidth = 1; g.beginPath(); g.moveTo(X(u.x), ground - 14); g.lineTo(tx, ground - 14); g.stroke();
+        g.strokeStyle = blink ? "#fff" : "#ff1744"; g.strokeRect(tx - 7, ground - 28, 14, 14); g.fillStyle = "#ff1744"; g.fillRect(tx - 1, ground - 22, 2, 2);
+        continue;
+      }
       g.fillStyle = `rgba(255, 23, 68, ${.15 + q * .35})`; g.beginPath(); g.ellipse(cx, ground + 6, rx, rx * .28, 0, 0, Math.PI * 2); g.fill();
       g.strokeStyle = Math.floor(c.t * 10) % 2 ? "#fff" : "#ff1744"; g.lineWidth = 1; g.stroke();
       g.fillStyle = "#ff1744"; g.fillRect(cx - 1, ground - 2, 2, 8);
@@ -135,9 +141,12 @@ const View = (() => {
       paint(img);
       if (stopped) paint(Art.tint(img, "#90caf988"));
       if (s.hit > .06) paint(Art.tint(img, "#ffffffcc"));
+      if (u.phase >= 1 && Math.floor(t * 4) % 2) paint(Art.tint(img, "#ff174466"));   // 폭주: 붉게 깜빡임
       g.restore();
       const top = sy - size - 3;
       if (u.hp < u.max) { rect(sx - 8, top, 16, 3, "#1b1426"); rect(sx - 7, top + 1, 14 * Math.max(0, u.hp / u.max), 1, u.side === "ally" ? "#40c4ff" : "#ff5252"); }
+      if (u.shield > 0) { rect(sx - 8, top + 3, 16, 3, "#1b1426"); rect(sx - 7, top + 4, 14 * u.shield / u.shieldMax, 1, "#b0bec5"); }
+      if (u.buff && Math.floor(t * 5) % 2) { rect(sx - 1, top - 10, 2, 5, "#ffd54f"); rect(sx - 3, top - 8, 6, 1, "#ffd54f"); }
       if (u.def.form > 1) for (let n = 0; n < u.def.form; n++) rect(sx - u.def.form * 2 + n * 4 + 1, top - 3, 2, 2, "#ffd600");
       const states = Object.keys(u.st);
       states.forEach((key, n) => g.drawImage(Art.icon(key), sx - states.length * 5 + n * 10, top - 14));
@@ -147,6 +156,8 @@ const View = (() => {
     // 공격 이펙트: battle.fx 를 처음 본 순간 도트 효과로 바꿈
     for (const f of B.fx) if (!fxSeen.has(f)) {
       if (f.kind === "boom") { Sound.sfx("boom"); shake = .4; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
+      if (f.kind === "march") { parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
+      if (f.kind === "phase") { shake = .7; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .5, max: .5 }); continue; }
       if (f.kind === "heal") { Sound.sfx("heal"); parts.push({ type: "heal", x: X(f.to), t: .5, max: .5 }); continue; }
       Sound.sfx(f.t > .3 ? "boom" : "hit");
       if (f.t > .3) shake = .25;

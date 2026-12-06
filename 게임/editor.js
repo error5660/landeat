@@ -14,8 +14,9 @@ function validate(d) {
     if (!(u.hp > 0)) wrong.push("체력");
     if (!(u.interval > 0)) wrong.push("공격 주기");
     if (![u.atk, u.range, u.speed].every(n => n >= 0)) wrong.push("공격력·사거리·이동 속도");
-    if ((u.attack === "far" || u.attack === "shell") && !(u.band?.[0] <= u.band?.[1])) wrong.push("원거리 구간");
+    if ((u.attack === "far" || u.attack === "shell" || u.attack === "snipe") && !(u.band?.[0] <= u.band?.[1])) wrong.push("원거리 구간");
     if ((u.attack === "area" || u.attack === "shell") && !(u.splash > 0)) wrong.push("범위 반경");
+    if (u.dropStage && !(u.dropChance > 0 && u.dropChance <= 1)) wrong.push("얻을 확률");
     if (u.split && !d.enemies.some(e => e.id === u.split.into)) wrong.push("분열 대상");
     if ("grade" in u && !(u.cost >= 0 && u.cooldown >= 0)) wrong.push("생산 비용·재생산 대기");
     if (wrong.length) bad.push(`${u.name || u.id}: ${wrong.join(", ")} 확인`);
@@ -146,9 +147,12 @@ if (typeof document !== "undefined") {
       ["burrow", "땅굴 이동", { every: 12, time: 2.5, speed: u.speed * 2, ready: 0.7 }, o => [field(o, "every", "사용 간격(초)"), field(o, "time", "땅속 시간(초)"), field(o, "speed", "땅속 이동 속도"), field(o, "ready", "나온 뒤 준비(초)")]],
       ["heal", "치료 (주변 동료)", { every: 7, radius: 130, count: 3, rate: 0.06 }, o => [field(o, "every", "치료 간격(초)"), field(o, "radius", "범위 반경"), field(o, "count", "최대 마릿수 (1~이 값 무작위)"), field(o, "rate", "최대 체력 대비 회복 (0.06=6%)")]],
       ["shell", "포격 조준 시간", { delay: 1.2 }, o => [field(o, "delay", "착탄 표시 시간(초)")]],
+      ["snipe", "저격 조준 시간", { delay: 1 }, o => [field(o, "delay", "조준선 표시 시간(초)")]],
+      ["shield", "방패 (피해를 나눠 흡수)", { hp: 1000, absorb: 0.6 }, o => [field(o, "hp", "방패 내구도"), field(o, "absorb", "흡수 비율 (0.6 = 60%)")]],
+      ["march", "진군 명령 (주변 동료 강화)", { every: 10, radius: 160, speed: 1.15, rate: 1.15, duration: 5 }, o => [field(o, "every", "사용 간격(초)"), field(o, "radius", "범위 반경"), field(o, "speed", "이동 속도 배수"), field(o, "rate", "공격 속도 배수"), field(o, "duration", "지속(초)")]],
       ["smash", "강타 (n번째 공격 대신)", { every: 3, mult: 1.6, radius: 130, push: 70, delay: 1 }, o => [field(o, "every", "일반 공격 몇 번마다"), field(o, "mult", "공격력 배수"), field(o, "radius", "범위 반경"), field(o, "push", "밀치는 거리"), field(o, "delay", "준비 시간(초)")]],
     ];
-    return kinds.filter(([k]) => k !== "shell" || u.attack === "shell").map(([key, title, start, fields]) => group(title, ...(u[key]
+    return kinds.filter(([k]) => (k !== "shell" || u.attack === "shell") && (k !== "snipe" || u.attack === "snipe")).map(([key, title, start, fields]) => group(title, ...(u[key]
       ? [...fields(u[key]), bar(button("이 능력 없애기", () => { delete u[key]; changed(); }, "danger"))]
       : [bar(button("+ 이 능력 주기", () => { u[key] = start; changed(); }))])));
   }
@@ -159,11 +163,12 @@ if (typeof document !== "undefined") {
     if (isEnemy) basic.append(field(u, "bounty", "처치 보상 자원"), field(u, "boss", "보스 (치료 대상 제외)", "checkbox"), field(u, "hidden", "도감에 숨김", "checkbox"));
     else basic.append(field(u, "grade", "등급", "text", GRADES.map(g => [g, g])), field(u, "role", "역할", "text"), field(u, "start", "처음부터 보유", "checkbox"),
       field(u, "unlock", "이 스테이지를 처음 깨면 획득 (지금은 쓰지 않음)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]),
+      field(u, "dropStage", "클리어하면 얻을 수 있음 (스테이지)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]), field(u, "dropChance", "얻을 확률 (0.6 = 60%, 아직 없을 때만)"), field(u, "dropPity", "연속 실패 몇 번째 뒤 확정 (0이면 없음)"),
       field(u, "cost", "생산 비용"), field(u, "cooldown", "재생산 대기(초)"));
     const battle = group("전투 능력", field(u, "hp", "체력"), field(u, "atk", "공격력"), field(u, "speed", "이동 속도"), field(u, "interval", "공격 주기(초, 작을수록 빠름)"),
-      field(u, "range", "사거리"), field(u, "attack", "공격 방식", "text", [["single", "한 명"], ["area", "대상 주변 범위"], ["far", "원거리 구간 전부"], ...(isEnemy ? [["shell", "포격 (아군 밀집 지점)"]] : [])]));
+      field(u, "range", "사거리"), field(u, "attack", "공격 방식", "text", [["single", "한 명"], ["area", "대상 주변 범위"], ["far", "원거리 구간 전부"], ...(isEnemy ? [["shell", "포격 (아군 밀집 지점)"], ["snipe", "저격 (가장 뒤 아군)"]] : [])]));
     if (u.attack === "area" || u.attack === "shell") battle.append(field(u, "splash", "범위 반경"));
-    if (u.attack === "far" || u.attack === "shell") { u.band ||= [100, u.range]; battle.append(field(u.band, 0, "구간 시작 거리"), field(u.band, 1, "구간 끝 거리")); }
+    if (u.attack === "far" || u.attack === "shell" || u.attack === "snipe") { u.band ||= [100, u.range]; battle.append(field(u.band, 0, "구간 시작 거리"), field(u.band, 1, "구간 끝 거리")); }
     u.mez ||= [];
     const out = [preview(u), basic,
       picker(u, "sprite", "기본 도트 그림 (그림을 올리면 올린 그림이 우선)", Object.entries(Art.SPRITES), k => Art.img(Art.sprite(k, u.color || "#888888"))),

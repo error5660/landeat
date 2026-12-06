@@ -112,6 +112,13 @@ const Growth = (() => {
       if (r.mats && rand() < r.mats.chance) got.mats += r.mats.count;
     }
     for (const key in got) u[key] += got[key];
+    // 캐릭터 지급: 이 스테이지를 깰 때마다 아직 없는 캐릭터를 확률로 얻음
+    // 연속으로 못 얻은 횟수(miss)가 dropPity 에 닿으면 다음 클리어에서 확정
+    got.chars = D.characters.filter(c => c.dropStage === stage.id && !owned(u, c)).filter(c => {
+      const ch = char(u, c.id), ok = rand() < c.dropChance || (c.dropPity > 0 && (ch.miss || 0) >= c.dropPity);
+      u.chars[c.id] = ok ? { ...ch, own: true, miss: 0 } : { ...ch, miss: (ch.miss || 0) + 1 };
+      return ok;
+    }).map(c => c.id);
     return got;
   }
   return { state, owned, pull, exchange, char, playerLevel, levelCap, mult, grown, battleData, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };

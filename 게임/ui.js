@@ -244,8 +244,8 @@ function codexMenu() {
   }));
   const e = list.find(x => x.id === codexFocus);
   if (!e) return $("#codex-view").replaceChildren();
-  const way = { single: "한 명", area: `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack || "한 명";
-  const reach = e.attack === "shell" || e.attack === "far" ? e.band.join("~") : e.range;
+  const way = { single: "한 명", area: `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, snipe: `저격 (거리 ${e.band?.join("~")}, 가장 뒤 아군)`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack || "한 명";
+  const reach = ["shell", "far", "snipe"].includes(e.attack) ? e.band.join("~") : e.range;
   const stats = ally
     ? [["등급", e.grade], ["역할", e.role], ["코스트", e.cost], ["체력", e.hp], ["공격력", e.atk], ["공격 방식", way], ["사거리", reach], ["공격 주기", e.interval + "초"], ["이동 속도", e.speed]]
     : [["체력", e.hp], ["공격력", e.atk], ["공격 방식", way], ["사거리", reach], ["공격 주기", e.interval + "초"], ["이동 속도", e.speed], ["처치 보상", e.bounty]];
@@ -347,7 +347,9 @@ function hud() {
   // 보스: 처음 나타날 때 화면이 잠깐 어두워지고 이름이 뜸. 이후 위쪽에 체력바
   const boss = B.units.find(u => u.side === "enemy" && u.def.boss && u.hp > 0);
   if (boss && !B.bossSeen) {
-    B.bossSeen = true; banner("보스 등장: " + boss.def.name); Sound.stinger("bossIntro");
+    B.bossSeen = true; banner("보스 등장: " + boss.def.name);
+    // 최종 보스전: 전투 음악을 끄고 등장 음악 → 끝나면 The Last Stand. 그 밖의 보스전: 전투 음악 위에 덮어 틀기
+    if (B.stage.final) { B.hold = true; const mine = B; Sound.stinger("bossIntro", () => { mine.hold = false; }); } else Sound.stinger("bossIntro");
     $("#dim").animate([{ opacity: 0 }, { opacity: .6, offset: .2 }, { opacity: .6, offset: .7 }, { opacity: 0 }], 1500);
   }
   $("#bossbar").hidden = !boss;
@@ -377,7 +379,7 @@ function hud() {
 
 // 지금 상황에 맞는 배경음악
 function mood() {
-  if (B) return B.result ? (B.result === "win" ? "win" : "lose") : Sound.stageTrack(B.stage, D);
+  if (B) return B.result ? (B.result === "win" ? "win" : "lose") : B.hold ? null : Sound.stageTrack(B.stage, D, B.bossSeen);
   if ($("#menu").hidden) return "lobby";
   return ["deck", "grow", "codex"].includes(page) ? "prep" : "lobby";
 }

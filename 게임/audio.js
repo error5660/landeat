@@ -31,11 +31,11 @@ const Sound = (() => {
     if (cur) { cur.currentTime = 0; begin(cur); }
   }
   // 짧은 곡을 한 번만 덮어 틀고 그동안 배경음악은 작아짐
-  function stinger(k) {
-    if (!on.music) return;
-    const a = get(k), back = () => { duck = 1; if (cur) fade(cur, target(), 600); };
+  function stinger(k, onEnd) {
+    if (!on.music) return void onEnd?.();
+    const a = get(k), back = () => { duck = 1; if (cur) fade(cur, target(), 600); onEnd?.(); };
     a.currentTime = 0; a.volume = VOL; a.onended = back;
-    a.play().catch(() => {});
+    a.play().catch(back);
     duck = .25; if (cur) fade(cur, target(), 300);
   }
   function save() { localStorage.setItem("ttang-sound", JSON.stringify(on)); }
@@ -92,12 +92,13 @@ const Sound = (() => {
   }
 
   // 스테이지에 맞는 곡 (stage.music 으로 직접 지정 가능, stage.final 은 최종 보스전)
-  function stageTrack(s, D) {
+  // seen: 보스가 이미 나왔는지. 최종 보스전(final)은 보스가 나온 뒤에만 The Last Stand
+  function stageTrack(s, D, seen) {
     if (TRACKS[s.music]) return s.music;
     const ids = new Set(s.waves.map(w => w.enemy));
     if (s.mode === "explore") return "crystal";
-    if (s.final) return "final";
-    if (s.waves.some(w => D.enemies.find(e => e.id === w.enemy)?.boss)) return "boss";
+    if (s.final && seen) return "final";
+    if (!s.final && s.waves.some(w => D.enemies.find(e => e.id === w.enemy)?.boss)) return "boss";
     if (ids.has("frog")) return "swamp";
     if (ids.has("ghost")) return "haunt";
     return s.limit <= 9 ? "hard" : "battle";

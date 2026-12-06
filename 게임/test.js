@@ -4,7 +4,7 @@ const D = require("./data.js"), create = require("./battle.js");
 const ids = D.characters.map(c => c.id);
 const mk = (stage = "s1", skill = "shock", r = () => 0) => create(D, stage, ids.slice(0, 8), skill, 1, r);
 
-assert.strictEqual(D.characters.length, 10); assert.strictEqual(D.enemies.length, 16); assert.strictEqual(D.stages.length, 24);
+assert.strictEqual(D.characters.length, 13); assert.strictEqual(D.enemies.length, 20); assert.strictEqual(D.stages.length, 39);
 D.stages.forEach(s => s.waves.forEach(w => assert(D.enemies.some(e => e.id === w.enemy), w.enemy)));
 
 let B = mk();
@@ -149,6 +149,45 @@ const still = (b, x, def = prof2) => { const a = b.addUnit(def, "ally"); a.x = x
   assert(hp - a.hp === Math.round(r.atk * 1.6) || Math.abs(hp - a.hp - r.atk * 1.6) < 1, "1.6배");
   const gx = r.x; b.hit({ def: { mez: [{ type: "push", chance: 1, value: 50 }, { type: "stop", chance: 1, duration: 2 }] }, st: {} }, r, 0); assert(r.x === gx && !r.st.stop, "밀치기·정지 면역");
 }
+{ // 방패: 피해의 60% 흡수, 파괴 후 그대로, 메즈는 통함
+  const b = arena(), sb = b.addUnit(E("shieldbearer"), "enemy", 1, 1, 300), a = still(b, 330);
+  b.hit({ def: { mez: [{ type: "slow", chance: 1, value: .5, duration: 3 }] }, st: {} }, sb, 100);
+  assert(Math.abs(sb.shield - 1040) < 1e-6 && Math.abs(sb.hp - (1800 - 40)) < 1e-6 && sb.st.slow, "100 피해 → 방패 60, 본체 40, 메즈 적용");
+  b.hit({ def: { mez: [] }, st: {} }, sb, 5000);
+  assert(sb.shield === 0 && sb.hp < 1800 - 40 - 5000 * .4 + 1, "방패가 모자라면 나머지는 본체");
+  const hp = sb.hp; b.hit({ def: { mez: [] }, st: {} }, sb, 100); assert(Math.abs(sb.hp - (hp - 100)) < 1e-6, "파괴 후엔 그대로 피해");
+}
+{ // 진군 명령: 반경 160 안 동료 15%, 겹치지 않음, 불구면 못 씀
+  const b = arena(), fl = b.addUnit(E("flagger"), "enemy", 1, 1, 300), near = b.addUnit(E("slime"), "enemy", 1, 1, 400), far = b.addUnit(E("slime"), "enemy", 1, 1, 500);
+  fl.marchCd = 0; b.step(0.05);
+  assert(near.buff?.rate === 1.15 && fl.buff && !far.buff, "범위 안만");
+  const t = near.buff.t; fl.marchCd = 0; b.step(0.05); assert(near.buff.rate === 1.15 && near.buff.t > t - 0.2, "겹치지 않고 갱신");
+  const b2 = arena(), f2 = b2.addUnit(E("flagger"), "enemy", 1, 1, 300), s2 = b2.addUnit(E("slime"), "enemy", 1, 1, 350);
+  f2.marchCd = 0; f2.st.disable = { t: 9 }; b2.step(0.05); assert(!s2.buff, "불구면 못 씀");
+}
+{ // 저격: 사거리 안 가장 뒤 아군 한 명만, 1초 조준, 정지되면 취소
+  const b = arena(), sn = b.addUnit(E("sniper"), "enemy", 1, 1, 100);
+  const front = still(b, 330), rear = still(b, 450), mid = still(b, 400), out = still(b, 700);
+  b.step(0.05);
+  assert(sn.charge?.kind === "snipe" && sn.charge.target === rear, "가장 뒤");
+  for (let i = 0; i < 22; i++) b.step(0.05);
+  assert(rear.hp < rear.max && front.hp === front.max && mid.hp === mid.max && out.hp === out.max && !sn.charge, "한 명만 피해");
+  sn.cd = 0; b.step(0.05); assert(sn.charge); sn.st.stop = { t: 1 }; b.step(0.05); assert(!sn.charge, "정지되면 취소");
+  const b2 = arena(), s2 = b2.addUnit(E("sniper"), "enemy", 1, 1, 100); still(b2, 450); s2.cd = 0; b2.step(0.05); s2.st.disable = { t: 3 }; b2.step(0.05); assert(!s2.charge, "불구면 취소");
+}
+{ // 각성한 대왕: 65%·30% 단계, 밀치기·정지 면역
+  const b = arena(), k = b.addUnit(E("kingx"), "enemy"), a = still(b, 600);
+  assert(k.atk === 280 && k.interval === 4.2, "1단계");
+  k.hp = k.max * .64; b.step(0.05); assert(k.atk === 330 && k.interval === 3.5 && k.phase === 1 && !k.smash, "2단계");
+  k.hp = k.max * .29; b.step(0.05); assert(k.phase === 2 && k.smash.radius === 150 && k.atkCount === 0, "3단계");
+  const x = k.x; b.hit({ def: { mez: [{ type: "push", chance: 1, value: 50 }, { type: "stop", chance: 1, duration: 2 }, { type: "slow", chance: 1, value: .3, duration: 2 }] }, st: {} }, k, 0);
+  assert(k.x === x && !k.st.stop && k.st.slow, "밀치기·정지 면역, 느려짐은 통함");
+}
+{ // 클리어 보상 캐릭터: 3번 연속 실패하면 다음엔 확정
+  const u = G.state({}), s10 = D.stages.find(s => s.id === "s10");
+  for (let i = 0; i < 3; i++) assert.deepStrictEqual(G.reward(D, u, s10, i + 1, () => 0.99).chars, []);
+  assert.deepStrictEqual(G.reward(D, u, s10, 4, () => 0.99).chars, ["minchul"], "4번째 확정");
+}
 // ---- 계정 초기화 제한·옛 데이터 이전 ----
 const { recentResets, RESET_LIMIT, withDefaults } = require("./account.js");
 const now = 1e12, day = 864e5;
@@ -161,20 +200,29 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "shin").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 3 && m.enemies.length === 16 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.version === 5 && m.enemies.length === 20 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
   assert(m.characters.filter(c => c.start).length === 1 && !m.characters.some(c => c.unlock) && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
-  assert.deepStrictEqual(withDefaults(D, D).enemies.length, 16);
+  assert.deepStrictEqual(withDefaults(D, D).enemies.length, 20);
   // v2 게시본: 새 스테이지는 메인 끝에 붙고, 관리자가 고친 보상은 그대로
   const v2 = structuredClone(D); v2.version = 2; v2.stages = v2.stages.filter(s => +s.id.slice(1) < 6 || s.id === "e1"); v2.stages[0].reward.xp = 7;
   const n = withDefaults(D, v2);
-  assert(n.stages.length === 24 && n.stages[0].reward.xp === 7 && n.stages.at(-1).id === "e1" && n.stages[5].id === "s8", "v2 게시본에 새 스테이지 추가");
+  assert(n.characters.length === 13 && n.enemies.length === 20 && n.stages.length === 39 && n.stages[0].reward.xp === 7 && n.stages.at(-1).id === "e1" && n.stages[5].id === "s8", "v2 게시본에 새 스테이지 추가");
+}
+// ---- 클리어 보상 캐릭터 (확률, 이미 있으면 안 줌) ----
+{
+  const s10 = D.stages.find(s => s.id === "s10"), a = G.state({});
+  assert.deepStrictEqual(G.reward(D, a, s10, 0, () => 0.99).chars, [], "확률 밖");
+  assert.deepStrictEqual(G.reward(D, a, s10, 1, () => 0.59).chars, ["minchul"], "60% 안");
+  assert(G.owned(a, D.characters.find(c => c.id === "minchul")));
+  assert.deepStrictEqual(G.reward(D, a, s10, 2, () => 0).chars, [], "이미 있으면 안 줌");
 }
 // ---- 스테이지별 배경음악 ----
 Object.assign(global, { addEventListener() {}, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } });
 const { Sound } = require("./audio.js");
 const track = id => Sound.stageTrack(D.stages.find(s => s.id === id), D);
-assert.deepStrictEqual(["s1", "s3", "s4", "s5", "s12", "s16", "s20", "s25", "e1"].map(track), ["battle", "swamp", "haunt", "boss", "haunt", "hard", "boss", "boss", "crystal"]);
+assert.deepStrictEqual(["s1", "s3", "s4", "s5", "s12", "s16", "s20", "s25", "e1", "s40"].map(track), ["battle", "swamp", "haunt", "boss", "haunt", "hard", "boss", "boss", "crystal", "hard"]);
+assert.strictEqual(Sound.stageTrack(D.stages.find(s => s.id === "s40"), D, true), "final", "최종 보스가 나온 뒤에만 The Last Stand");
 assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirname}/music/${n}.mp3`)), "음악 파일이 모두 있음");
 assert.deepStrictEqual(validate(D), []);
 console.log("OK");

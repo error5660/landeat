@@ -24,7 +24,8 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
 
   function addUnit(def, side, hpMult = 1, atkMult = 1, x) {
     const u = { def, side, dir: side === "ally" ? -1 : 1, x: x ?? (side === "ally" ? C.field - 20 : 20),
-      hp: def.hp * hpMult, max: def.hp * hpMult, atk: def.atk * atkMult, cd: 0, st: {},
+      hp: def.hp * hpMult, max: def.hp * hpMult, atk: def.atk * atkMult, atkMult, interval: def.interval, cd: 0, st: {}, buff: null, phase: 0,
+      shield: (def.shield?.hp || 0) * hpMult, shieldMax: (def.shield?.hp || 0) * hpMult, marchCd: def.march?.every || 0,
       atkCount: 0, burrow: 0, burrowCd: def.burrow?.every || 0, healCd: def.heal?.every || 0, charge: null };
     B.units.push(u);
     return u;
@@ -43,6 +44,10 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
   }
   function hit(src, target, dmg) {
     if (target.burrow) return;                        // 땅속은 아무것도 닿지 않음
+    if (target.shield > 0) {                          // 방패: 피해의 일부를 흡수, 0이 되면 파괴 (회복 없음)
+      const take = Math.min(target.shield, dmg * target.def.shield.absorb);
+      target.shield -= take; dmg -= take;
+    }
     target.hp -= dmg;
     applyMez(src, target);
   }
@@ -103,19 +108,34 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     const t = foesOf(u).filter(f => dist(u, f) >= -30 && dist(u, f) <= u.def.range).sort((a, b) => dist(u, a) - dist(u, b))[0];
     return t ? t.x : dist(u, baseOf(u)) <= u.def.range ? baseOf(u).x : null;
   }
+  // 저격: 사거리 안에서 가장 뒤쪽(자신에게서 가장 먼) 상대. 없으면 사거리 안의 기지
+  function rearmost(u) {
+    const [lo, hi] = u.def.band, base = baseOf(u);
+    const t = foesOf(u).filter(f => dist(u, f) >= lo && dist(u, f) <= hi).sort((a, b) => dist(u, b) - dist(u, a))[0];
+    return t || (dist(u, base) >= lo && dist(u, base) <= hi ? base : null);
+  }
+  const smashOf = u => u.smash || u.def.smash;
   function act(u) {
     const d = u.def;
+    if (d.attack === "snipe") { const t = rearmost(u); if (t) u.charge = { kind: "snipe", target: t, x: t.x, t: d.snipe.delay, max: d.snipe.delay, r: 0 }; return; }
     if (d.attack === "shell") { const x = aim(u); if (x !== null) u.charge = { kind: "shell", x, t: d.shell.delay, max: d.shell.delay, r: d.splash }; return; }
-    if (d.smash && u.atkCount >= d.smash.every) {
+    const sm = smashOf(u);
+    if (sm && u.atkCount >= sm.every) {
       const x = nearest(u);
-      if (x !== null) { u.charge = { kind: "smash", x, t: d.smash.delay, max: d.smash.delay, r: d.smash.radius }; u.atkCount = 0; }
+      if (x !== null) { u.charge = { kind: "smash", x, t: sm.delay, max: sm.delay, r: sm.radius }; u.atkCount = 0; }
       return;
     }
-    if (attack(u)) { u.cd = d.interval; u.atkCount++; }
+    if (attack(u)) { u.cd = u.interval; u.atkCount++; }
   }
   function release(u) {
-    const c = u.charge, s = u.def.smash, base = baseOf(u), foes = foesOf(u).filter(f => Math.abs(f.x - c.x) <= c.r);
-    u.charge = null; u.cd = u.def.interval;
+    const c = u.charge, s = smashOf(u), base = baseOf(u);
+    u.charge = null; u.cd = u.interval;
+    if (c.kind === "snipe") {                           // 조준한 한 명만 맞음 (그 사이 죽었으면 불발)
+      const t = c.target;
+      if (t.hp > 0 && !t.burrow) { const dmg = damage(u); if (t === base) base.hp -= dmg; else hit(u, t, dmg); B.fx.push({ from: u.x, to: t.x, t: 0.15, color: "#ff5252" }); }
+      return;
+    }
+    const foes = foesOf(u).filter(f => Math.abs(f.x - c.x) <= c.r);
     const dmg = damage(u) * (c.kind === "smash" ? s.mult : 1);
     for (const f of foes) { hit(u, f, dmg); if (c.kind === "smash" && !(f.def.immune || []).includes("push")) push(f, s.push); }
     if (Math.abs(base.x - c.x) <= c.r) base.hp -= dmg;
@@ -162,7 +182,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     B.skillUses--; B.skillCd = skill.cooldown;
     const near = B.units.filter(u => u.side === "enemy" && !u.burrow && C.field - u.x <= skill.range);
     if (skill.id === "shock") near.forEach(u => push(u, skill.power));
-    if (skill.id === "zap") near.forEach(u => { u.hp -= skill.power; });
+    if (skill.id === "zap") near.forEach(u => hit({ def: { mez: [] }, st: {} }, u, skill.power));
     if (skill.id === "heal") allies().forEach(u => { u.hp = Math.min(u.max, u.hp + skill.power); });
     if (skill.id === "boost") B.boost = skill.duration;
     B.fx.push({ from: C.field, to: C.field - (skill.range || C.field), t: 0.5, color: "#ffeb3b" });
@@ -185,8 +205,17 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     for (const u of B.units) {
       if (u.hp <= 0) continue;
       const stopped = !!u.st.stop;
-      if (u.charge && (stopped || (u.charge.kind === "shell" && u.st.disable))) { u.charge = null; u.cd = u.def.interval; }   // 조준 중 정지·불구면 취소
+      if (u.charge && (stopped || (u.charge.kind !== "smash" && u.st.disable))) { u.charge = null; u.cd = u.interval; }   // 조준 중 정지·불구면 취소
       for (const k in u.st) if ((u.st[k].t -= dt) <= 0) delete u.st[k];
+      if (u.buff && (u.buff.t -= dt) <= 0) u.buff = null;
+      // 체력 단계: 조건을 넘으면 능력치·행동이 바뀜 (되돌아가지 않음)
+      while (u.def.phases && u.phase < u.def.phases.length && u.hp / u.max <= u.def.phases[u.phase].below) {
+        const p = u.def.phases[u.phase++];
+        if (p.atk) u.atk = p.atk * u.atkMult;
+        if (p.interval) u.interval = p.interval;
+        if (p.smash) { u.smash = p.smash; u.atkCount = 0; }
+        B.fx.push({ kind: "phase", x: u.x, r: 200, from: u.x, to: u.x, t: 0.5, color: "#ff1744" });
+      }
       if (u.burrow) {                                   // 땅속 이동 (공격 불가)
         u.x = clamp(u.x + u.dir * u.def.burrow.speed * dt);
         if ((u.burrow -= dt) <= 0) emerge(u);
@@ -201,18 +230,27 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
         u.healCd -= dt;
         if (u.healCd <= 0 && !u.st.disable && heal(u)) u.healCd = u.def.heal.every;   // 대상이 없으면 다음 프레임에 다시 찾음
       }
+      if (u.def.march) {                                // 진군 명령: 주변 동료의 이동·공격 속도 (겹치지 않고 시간만 갱신)
+        u.marchCd -= dt;
+        if (u.marchCd <= 0 && !u.st.disable) {
+          const m = u.def.march;
+          u.marchCd = m.every;
+          for (const f of B.units) if (f.side === u.side && f.hp > 0 && Math.abs(f.x - u.x) <= m.radius) f.buff = { t: m.duration, speed: m.speed, rate: m.rate };
+          B.fx.push({ kind: "march", x: u.x, r: m.radius, from: u.x, to: u.x, t: 0.4, color: "#ffd54f" });
+        }
+      }
       if (u.charge) { if ((u.charge.t -= dt) <= 0) release(u); continue; }   // 조준·준비 중에는 제자리
-      const rate = u.side === "ally" && B.boost > 0 ? skill.power : 1;
+      const boost = u.side === "ally" && B.boost > 0 ? skill.power : 1, rate = boost * (u.buff ? u.buff.rate : 1);
       u.cd = Math.max(0, u.cd - dt * rate);
       const foeBase = u.side === "ally" ? B.enemy : B.ally;
       // 사거리 안에 상대가 있으면 멈추고 공격, 없으면 전진
-      const reach = u.def.attack === "far" || u.def.attack === "shell" ? u.def.band : [-30, u.def.range];
+      const reach = ["far", "shell", "snipe"].includes(u.def.attack) ? u.def.band : [-30, u.def.range];
       const engaged = [foeBase, ...foesOf(u)].some(t => dist(u, t) >= reach[0] && dist(u, t) <= reach[1]);
       if (engaged) { if (u.cd <= 0) act(u); }
       // far 유닛은 구간보다 가까운 적에게 막히면 전진하지 않음
       else if (!foesOf(u).some(f => dist(u, f) >= -30 && dist(u, f) <= 30)) {
         const slow = u.st.slow ? 1 - u.st.slow.v : 1;
-        u.x = clamp(u.x + u.dir * u.def.speed * slow * rate * dt);
+        u.x = clamp(u.x + u.dir * u.def.speed * slow * boost * (u.buff ? u.buff.speed : 1) * dt);
       }
     }
     const split = [];
