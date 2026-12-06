@@ -61,7 +61,14 @@ const recentResets = (resets = [], now = Date.now()) => resets.filter(t => now -
 function migrate(base, data) {
   const v = data.version || 1;
   const byId = (list, id) => list.find(x => x.id === id);
-  if (v >= 2) return { ...data, version: base.version, enemies: addMissing(base.enemies, data.enemies), characters: addMissing(base.characters, data.characters).map(c => { const b = base.characters.find(x => x.id === c.id); return b?.dropPity && c.dropPity === undefined ? { ...c, dropPity: b.dropPity } : c; }), stages: addStages(base, data) };
+  if (v >= 2) {
+    // 6 미만: 기존 캐릭터 생산 비용(등급별 재조정)·후반 경험치 보상(s8~s40)·반복 보상 규칙을 새 값으로 (이때 한 번만 덮어씀)
+    const old = v < 6, recost = ["prof", "udej", "son", "einstein", "locke", "kimjang"];
+    const characters = addMissing(base.characters, data.characters).map(c => { const b = base.characters.find(x => x.id === c.id);
+      return { ...c, ...(b?.dropPity && c.dropPity === undefined ? { dropPity: b.dropPity } : {}), ...(old && recost.includes(c.id) ? { cost: b.cost } : {}) }; });
+    const stages = addStages(base, data).map(s => { const b = old && base.stages.find(x => x.id === s.id); return b && /^s(\d+)$/.test(s.id) && +s.id.slice(1) >= 8 ? { ...s, reward: structuredClone(b.reward), first: structuredClone(b.first) } : s; });
+    return { ...data, version: base.version, config: { ...data.config, ...(old ? { repeat: base.config.repeat } : {}) }, enemies: addMissing(base.enemies, data.enemies), characters, stages };
+  }
   const enemies = data.enemies.map(e => ({ ...Object.fromEntries(["desc", "ability", "look", "boss"].filter(k => byId(base.enemies, e.id)?.[k] !== undefined).map(k => [k, byId(base.enemies, e.id)[k]])), ...e }));
   for (const e of base.enemies) if (!byId(enemies, e.id)) enemies.push(structuredClone(e));
   const characters = data.characters.map(c => {

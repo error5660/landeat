@@ -94,7 +94,7 @@ function menu() {
     saveDeck();
   });
   fill("#skills", D.baseSkills, s => [Art.img(Art.icon(s.id)), make("b", "", s.name), make("small", "", `${s.uses}회`)], s => pick.skill === s.id, s => { pick.skill = s.id; saveDeck(); });
-  growthMenu(); codexMenu();
+  growthMenu(); codexMenu(); gachaMenu();
   header(); lobby();
   $("#count").textContent = `${pick.deck.length}/8`;
   $("#start").disabled = !pick.deck.length || !pick.stage;
@@ -169,11 +169,6 @@ function upgrade(change, label) {
 function growthMenu() {
   const pl = Growth.playerLevel(D, user), cap = Growth.levelCap(D, user), per = D.config.player.xpPerLevel;
   $("#level").replaceChildren(make("b", "", `플레이어 Lv${pl}`), bar(user.playerXp % per, per), make("span", "", `캐릭터 레벨 제한 ${cap}`));
-  for (const n of [1, 10]) {
-    const b = $("#pull" + n), price = D.config.gacha.cost * n;
-    b.textContent = `${n}회 뽑기 (보석 ${price})`; b.disabled = user.gems < price;
-  }
-  $("#odds").textContent = Object.entries(D.config.gacha.rates).map(([g, r]) => `${g} ${r}%`).join(" · ");
 
   const mine = D.characters.filter(d => Growth.owned(user, d));
   const powers = [["max", "지갑 최대치", "coin"], ["regen", "충전 속도", "boost"]];
@@ -265,10 +260,54 @@ function bar(value, max) {
   return make("span", "meter", fill);
 }
 
+// ---- 모집 배너: 상시 모집 + 지금 열려 있는 시리즈 ----
+let bannerId = "";   // 고른 시리즈 id ("" = 상시 모집)
+const PLAIN = { id: "", name: "상시 모집", tag: "언제나 열려 있는 모집", theme: "plain", color: "#8e3f8f", color2: "#ffd54f", art: [] };
+const when = t => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+function bannerInfo() {
+  const list = Growth.activeSeries(D);
+  if (bannerId && !list.some(s => s.id === bannerId)) bannerId = "";
+  return { list, s: list.find(x => x.id === bannerId) || PLAIN };
+}
+function gachaMenu() {
+  const { list, s } = bannerInfo();
+  $("#g-tabs").replaceChildren(...[PLAIN, ...list].map(t => {
+    const b = make("button", "tab" + (t.id === s.id ? " on" : ""), t.name);
+    b.style.setProperty("--c", t.color); b.setAttribute("aria-pressed", t.id === s.id);
+    b.onclick = () => { bannerId = t.id; menu(); };
+    return b;
+  }));
+  const bn = $("#g-banner"); bn.style.setProperty("--c", s.color); bn.style.setProperty("--c2", s.color2);
+  $("#b-tag").textContent = s.tag; $("#b-name").textContent = s.name;
+  $("#b-period").textContent = !s.id ? "기간 제한 없음" : s.end ? `모집 기간 ${s.start ? when(s.start) : "지금"} ~ ${when(s.end)}` : "모집 기간 제한 없음";
+  const g = D.config.gacha, ranks = Object.entries(g.rates).filter(([gr]) => Growth.pool(D, gr, s.id).length);
+  const total = ranks.reduce((a, [, r]) => a + r, 0);
+  $("#b-chips").replaceChildren(...ranks.filter(([gr]) => ["신화", "전설", "리텍"].includes(gr)).map(([gr]) => {
+    const c = make("span", "", `${gr} ${Growth.pool(D, gr, s.id).length}명`); c.style.setProperty("--g", FX.GRADE_COLORS[gr]); return c;
+  }));
+  for (const n of [1, 10]) {
+    const b = $("#pull" + n), price = g.cost * n;
+    b.textContent = `${n}회 모집 (보석 ${price})`; b.disabled = user.gems < price;
+  }
+  $("#odds").textContent = ranks.map(([gr, r]) => `${gr} ${+(r / total * 100).toFixed(2)}%`).join(" · ");
+  $("#rate-list").replaceChildren(...ranks.map(([gr, r]) => {
+    const list = Growth.pool(D, gr, s.id), sum = list.reduce((a, c) => a + (c.weight ?? 1), 0), p = make("p", "");
+    p.style.setProperty("--g", FX.GRADE_COLORS[gr]);
+    p.append(make("b", "", `${gr} ${+(r / total * 100).toFixed(2)}%`), " — ", list.length > 12 ? `${list.length}명 (공통 풀, 각 ${+(r / total * 100 / sum).toFixed(2)}%)` : list.map(c => `${c.name} ${+(r / total * 100 * (c.weight ?? 1) / sum).toFixed(2)}%`).join(" · "));
+    return p;
+  }));
+}
+function bannerFrame(now) {
+  const { s } = bannerInfo(), ids = s.art?.length ? s.art : Growth.pool(D, "신화", s.id).map(c => c.id);
+  const chars = ids.map(id => D.characters.find(c => c.id === id)).filter(Boolean);
+  const cv = $("#banner-cv");
+  FX.banner(cv, s, chars, d => assets[d.image]?.naturalWidth ? assets[d.image] : Art.sprite(d.sprite, d.color), now);
+  if (assets[s.image]?.naturalWidth) cv.getContext("2d").drawImage(assets[s.image], 0, 0, cv.width, cv.height);   // 직접 그린 배너가 있으면 덮어씀
+}
 function gacha(n) {
   let got = null;
-  grow(() => !!(got = Growth.pull(D, user, n)));
-  if (!got) return;
+  grow(() => !!(got = Growth.pull(D, user, n, Math.random, bannerId)));
+  if (!got) return menu();
   $("#results").replaceChildren(...got.map((r, i) => {
     const li = make("li", "", portrait(r.def), make("b", "", r.def.name), make("small", "", r.def.grade));
     li.style.setProperty("--grade", FX.GRADE_COLORS[r.def.grade]); li.style.animationDelay = i * 90 + "ms";
@@ -413,6 +452,7 @@ function loop(now) {
   }
   else if (!$("#menu").hidden && page === "home")
     sceneFrame(now);
+  else if (!$("#menu").hidden && page === "gacha") bannerFrame(now);
   requestAnimationFrame(loop);
 }
 

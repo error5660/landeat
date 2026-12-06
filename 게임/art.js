@@ -81,6 +81,63 @@ const Art = (() => {
       [11, 5, 2, 2, OUT], [15, 5, 2, 2, OUT], [10, 8, 8, 3, "#6d4c41"], [11, 12, 2, 8, "#ffd600"], [19, 7, 3, 12, "#90a4ae"], [18, 5, 5, 5, "#607d8b"]] },
   };
 
+
+  // ---- 시리즈 캐릭터 도트 (임시 그림: 사람·로봇·외계인 틀에 특징을 얹음. 진짜 그림은 편집기에서 올리면 우선) ----
+  // 사람 틀: build(normal|big|thin|small), hair(short|long|bald|afro|bun), hat 색, glasses, extra=덧그림
+  const person = (o = {}) => {
+    const skin = o.skin || "#f1d0b0", hair = o.hair || "#15131a", bottom = o.bottom || "#37474f", big = o.build === "big", thin = o.build === "thin";
+    const bx = big ? 5 : thin ? 8 : 7, bw = big ? 14 : thin ? 8 : 10, hx = 8;
+    const p = [...legs(thin ? 9 : 8, thin ? 13 : 13, 19, o.legs || bottom), [7, 22, 5, 2, o.shoes || OUT], [12, 22, 5, 2, o.shoes || OUT],
+      [bx, 10, bw, 9, o.top || "m"], [hx, 2, 9, 8, skin]];
+    if (o.hair !== "none") {
+      if (o.style === "afro") p.push([5, 0, 15, 5, hair], [5, 3, 3, 4, hair]);
+      else if (o.style === "bald") p.push([8, 1, 9, 2, skin]);
+      else p.push([7, 0, 11, 4, hair], [7, 3, 2, 4, hair]);
+      if (o.style === "long") p.push([6, 3, 3, 12, hair], [16, 3, 2, 8, hair]);
+      if (o.style === "bun") p.push([10, -1, 5, 3, hair]);
+    }
+    if (o.hat) p.push([6, 0, 13, 3, o.hat], [16, 2, 5, 1, o.hat]);
+    p.push(...eyes(11, 6, 3), [12, 9, 3, 1, "#b0645c"]);
+    if (o.glasses) p.push([10, 5, 3, 1, OUT], [14, 5, 3, 1, OUT], [13, 6, 1, 1, OUT], [10, 7, 3, 1, o.glasses === true ? "#80cbc4" : o.glasses]);
+    p.push([bx + bw, 12, 3, 4, skin], [bx - 3, 12, 3, 5, o.sleeve || o.top || "m"], [bx - 3, 16, 3, 2, skin]);
+    p.push(...(o.extra || []));
+    return o.build === "small" ? p.map(([x, y, w, h, c]) => [x, y + 3, w, h, c]) : p;
+  };
+  // 로봇 틀
+  const bot = (o = {}) => [[4, 19, 16, 4, "#37474f"], [5, 20, 3, 2, "#78909c"], [10, 20, 3, 2, "#78909c"], [15, 20, 3, 2, "#78909c"], [5, 7, 14, 12, "m"], [6, 8, 12, 2, "#ffffff55"],
+    [8, 1, 8, 6, o.head || "#cfd8dc"], [10, 3, 2, 2, "#ffeb3b"], [13, 3, 2, 2, "#ffeb3b"], [11, 0, 2, 2, o.lamp || "#ff5252"], ...(o.extra || [])];
+  const stripe = (x, y, w, h, a, b) => { const r = []; for (let i = 0; i < w; i += 3) r.push([x + i, y, Math.min(3, w - i), h, i / 3 % 2 ? a : b]); return r; };
+  Object.assign(SPRITES, {
+    univ1: { name: "책상 수호자", p: person({ hair: "#15131a", glasses: "#263238", top: "m", extra: [[7, 13, 10, 1, "#fff"], [15, 6, 8, 14, "#8d6e63"], [16, 7, 6, 12, "#a1887f"], [17, 10, 4, 1, "#6d4c41"], [17, 14, 4, 1, "#6d4c41"]] }) },
+    univ2: { name: "꾀죄죄한 학생", p: person({ hair: "#4e342e", skin: "#e0b890", top: "m", bottom: "#546e7a", extra: [[5, 1, 2, 3, "#4e342e"], [17, 1, 1, 19, "#bdbdbd"], [16, 0, 6, 4, "#2e5d3a"], [11, 12, 2, 2, "#8d7b68"]] }) },
+    univ3: { name: "실험실 연구원", p: person({ hair: "#6d4c41", top: "#fafafa", glasses: "#80deea", extra: [[11, 10, 2, 8, "m"], [17, 9, 4, 5, "#76ff03"], [18, 8, 2, 2, "#cfd8dc"], [19, 4, 1, 4, "#b0bec5"]] }) },
+    univ4: { name: "육상부 에이스", p: person({ build: "big", hair: "#15131a", top: "m", bottom: "#1565c0", legs: "#e0ac84", skin: "#e0ac84", extra: [[7, 2, 11, 1, "#e53935"], [7, 12, 3, 2, "#fff"], [16, 12, 2, 2, "#e53935"]] }) },
+    univ5: { name: "학생회장", p: person({ hair: "#5d4037", style: "long", top: "m", extra: [[13, 12, 3, 2, "#e53935"], [4, 12, 3, 2, "#fff"], [17, 11, 5, 7, "#fff8e1"], [18, 12, 3, 1, "#90a4ae"]] }) },
+    univ6: { name: "시험 감독관", p: person({ hair: "#212121", glasses: true, top: "m", extra: [[11, 10, 2, 7, "#fff"], [12, 11, 1, 6, "#c62828"], [17, 11, 5, 6, "#eceff1"], [18, 12, 3, 1, "#455a64"], [4, 13, 2, 2, "#ffd54f"]] }) },
+    univ7: { name: "방송 교수", p: person({ hair: "#cfd8dc", style: "bun", top: "m", glasses: "#ffd54f", extra: [[16, 9, 6, 6, "#eceff1"], [21, 8, 2, 8, "#cfd8dc"], [18, 10, 2, 4, "#455a64"], [12, 0, 1, 1, "#ff5252"]] }) },
+    ent1: { name: "무대 댄서", p: person({ hair: "#e91e63", style: "long", top: "m", bottom: "#f8bbd0", extra: [[17, 11, 2, 6, "#b0bec5"], [16, 9, 4, 3, "#455a64"], [9, 3, 7, 1, "#ffeb3b"], [8, 12, 2, 2, "#fff59d"]] }) },
+    ent2: { name: "소주병 사내", p: person({ build: "small", hair: "#15131a", glasses: "#263238", top: "m", extra: [[17, 11, 3, 7, "#1e88e5"], [18, 9, 1, 3, "#1e88e5"], [18, 12, 1, 3, "#bbdefb"], [11, 10, 2, 2, "#fff"]] }) },
+    ent3: { name: "행동대장", p: person({ build: "big", hair: "#3e2723", style: "long", top: "m", bottom: "#212121", sleeve: "m" }) },
+    ent4: { name: "일진 힙합", p: person({ build: "thin", hair: "#15131a", top: "m", bottom: "#212121", hat: "#212121", extra: [[9, 11, 6, 1, "#ffd54f"], [10, 12, 1, 2, "#ffd54f"], [8, 10, 8, 3, "#607d8b"]] }) },
+    ent5: { name: "후드 아이돌", p: person({ hair: "#15131a", top: "m", hat: "#212121", extra: [[7, 10, 10, 2, "#9e9e9e"], [11, 12, 2, 5, "#bdbdbd"], [17, 10, 3, 2, "#fff59d"]] }) },
+    ent6: { name: "뿔테 방송인", p: person({ hair: "#15131a", top: "m", glasses: "#000", extra: [[11, 10, 2, 7, "#fff"], [17, 12, 5, 3, "#66bb6a"], [18, 13, 3, 1, "#1b5e20"], [10, 5, 7, 1, OUT]] }) },
+    ent7: { name: "난닝구 수장", p: person({ build: "small", hair: "#2b2118", top: "m", sleeve: "#f1d0b0", extra: [[8, 12, 2, 2, "#f1d0b0"], [14, 12, 2, 2, "#f1d0b0"], [17, 11, 2, 7, "#b0bec5"], [16, 9, 4, 3, "#455a64"], [18, 8, 2, 1, "#ffd54f"]] }) },
+    pol1: { name: "바리케이트봇", p: bot({ head: "#eceff1", extra: [[1, 12, 22, 6, "#fff"], ...stripe(1, 12, 22, 6, "#ff6f00", "#fff"), [1, 18, 2, 4, "#455a64"], [21, 18, 2, 4, "#455a64"], [11, 0, 2, 2, "#ff1744"]] }) },
+    pol2: { name: "탐정", p: person({ hair: "#4e342e", top: "m", hat: "#8d6e63", extra: [[7, 10, 10, 1, "#a1887f"], [11, 10, 2, 8, "#6d4c41"], [17, 11, 4, 4, "#80deea"], [20, 10, 1, 1, "#fff"], [17, 15, 1, 4, "#5d4037"]] }) },
+    pol3: { name: "사이렌 요원", p: person({ hair: "#4fc3f7", style: "long", top: "m", extra: [[10, -1, 5, 2, "#ff1744"], [11, 0, 3, 1, "#ff8a80"], [2, 12, 3, 6, "#4fc3f7"], [18, 3, 3, 3, "#ffee58"], [12, 13, 2, 2, "#ffee58"]] }) },
+    pol4: { name: "순찰 라이더", p: person({ hair: "none", top: "m", hat: "#263238", extra: [[8, 3, 9, 4, "#263238"], [9, 5, 7, 2, "#4dd0e1"], [1, 19, 7, 5, OUT], [16, 19, 7, 5, OUT], [2, 20, 5, 3, "#9e9e9e"], [17, 20, 5, 3, "#9e9e9e"], [3, 17, 18, 2, "#ff1744"], [4, 12, 5, 2, "#ffeb3b"]] }) },
+    pol5: { name: "여성 지휘관", p: person({ hair: "#3e2723", style: "bun", top: "m", hat: "#1a237e", extra: [[13, 12, 3, 3, "#ffd54f"], [9, 10, 6, 1, "#fff"], [17, 12, 4, 3, "#455a64"]] }) },
+    pol6: { name: "교통 담당", p: person({ hair: "#15131a", top: "m", hat: "#f5f5f5", extra: [[7, 10, 2, 9, "#ffeb3b"], [15, 10, 2, 9, "#ffeb3b"], [17, 5, 3, 13, "#ff6f00"], [17, 5, 3, 2, "#fff"], [17, 9, 3, 2, "#fff"]] }) },
+    pol7: { name: "끝판왕 경찰", p: person({ build: "big", hair: "#9e9e9e", top: "m", hat: "#1a237e", glasses: "#000", extra: [[14, 12, 3, 2, "#ffd54f"], [10, 10, 4, 1, "#ffd54f"], [17, 11, 5, 3, "#263238"], [20, 9, 2, 2, "#ff1744"]] }) },
+    space1: { name: "중력 탐사봇", p: bot({ head: "#b2dfdb", extra: [[2, 8, 3, 11, "#546e7a"], [19, 8, 3, 11, "#546e7a"], [9, -1, 6, 5, "#f1d0b0"], [8, -1, 2, 3, "#ff80ab"], [14, -1, 2, 3, "#ff80ab"], [10, 1, 1, 1, OUT], [13, 1, 1, 1, OUT]] }) },
+    space2: { name: "다리 여덟 외계인", p: [[5, 1, 13, 10, "#9ccc65"], [4, 4, 2, 5, "#9ccc65"], [7, 5, 4, 5, "#111"], [12, 5, 4, 5, "#111"], [8, 6, 1, 1, "#fff"], [13, 6, 1, 1, "#fff"], [8, 11, 8, 6, "m"], [0, 14, 2, 8, "#9ccc65"], [3, 16, 2, 6, "#9ccc65"], [6, 17, 2, 6, "#9ccc65"], [9, 17, 2, 6, "#9ccc65"], [13, 17, 2, 6, "#9ccc65"], [16, 17, 2, 6, "#9ccc65"], [19, 16, 2, 6, "#9ccc65"], [22, 14, 2, 8, "#9ccc65"], [14, 12, 9, 2, "#37474f"], [20, 11, 3, 4, "#00e5ff"]] },
+    space3: { name: "외계생물학자", p: person({ hair: "#6d4c41", top: "#f5f5f5", glasses: "#76ff03", extra: [[17, 9, 4, 6, "#ce93d8"], [18, 8, 2, 2, "#cfd8dc"], [11, 10, 2, 8, "m"], [18, 11, 2, 2, "#e1bee7"]] }) },
+    space4: { name: "드론 탐험가", p: person({ skin: "#6b4226", hair: "#15131a", style: "afro", top: "m", extra: [[7, 10, 10, 2, "#ffb300"], [7, 12, 10, 1, "#e53935"], [17, 3, 5, 3, "#90a4ae"], [18, 2, 3, 1, "#ff5252"], [1, 5, 4, 2, "#90a4ae"], [20, 9, 3, 2, "#90a4ae"]] }) },
+    space5: { name: "수리 로봇", p: bot({ head: "#ffe082", extra: [[17, 10, 2, 9, "#90a4ae"], [16, 8, 5, 3, "#ffd54f"], [5, 12, 4, 2, "#e53935"], [9, 12, 3, 2, "#43a047"]] }) },
+    space6: { name: "운석 기술자", p: person({ hair: "none", top: "m", hat: "#8d6e63", extra: [[8, 3, 9, 3, "#ff8a65"], [16, 0, 7, 7, "#8d6e63"], [17, 1, 3, 2, "#a1887f"], [20, 4, 2, 2, "#5d4037"], [17, 7, 2, 1, "#ff6f00"]] }) },
+    space7: { name: "차원 이동자", p: person({ hair: "#7c4dff", top: "m", extra: [[8, 3, 9, 4, "#e8eaf6"], [9, 5, 7, 2, "#7c4dff"], [16, 5, 7, 1, "#b388ff"], [16, 13, 7, 1, "#b388ff"], [16, 5, 1, 9, "#b388ff"], [22, 5, 1, 9, "#b388ff"], [18, 8, 3, 3, "#ea80fc"], [11, 10, 2, 8, "#b388ff"]] }) },
+  });
+
   // 24x24 도트 + 1px 외곽선
   function sprite(key, color) {
     const k = key + color;

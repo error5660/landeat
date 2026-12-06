@@ -69,12 +69,16 @@
       <h2>기지 기술</h2><div class="grid" id="skills"></div>
     </section>
     <section id="page-gacha" hidden>
-      <h2 class="center">상시 모집</h2>
-      <div id="machine" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="g-tabs" class="row center"></div>
+      <div id="g-banner">
+        <canvas id="banner-cv" class="px" width="320" height="120" aria-hidden="true"></canvas>
+        <div class="b-text"><small id="b-tag"></small><h2 id="b-name"></h2><div id="b-chips"></div><p id="b-period"></p></div>
+      </div>
       <div class="row center"><button id="pull1" class="primary"></button><button id="pull10" class="primary"></button></div>
-      <p id="odds" class="center"></p><p class="center"><button id="got" hidden>뽑은 캐릭터 상세 보기</button></p>
+      <p id="odds" class="center"></p>
+      <details id="rates"><summary>모집 확률 자세히 보기</summary><div id="rate-list"></div></details>
+      <p class="center"><button id="got" hidden>뽑은 캐릭터 상세 보기</button></p>
       <dialog id="detail" aria-label="뽑은 캐릭터"><ul id="results"></ul><form method="dialog"><button>닫기</button></form></dialog>
-      <p class="center"><button disabled>이벤트 모집 · 준비 중</button></p>
     </section>
     <section id="page-codex" hidden>
       <div id="codex-tabs" class="row"><button data-tab="ally">아군</button><button data-tab="enemy">적</button></div>

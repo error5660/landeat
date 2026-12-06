@@ -7,17 +7,25 @@ const Growth = (() => {
   const playerLevel = (D, u) => 1 + Math.floor(u.playerXp / D.config.player.xpPerLevel);
   // 보유: 시작 캐릭터, 클리어 보상(기록에서 계산), 가차
   const owned = (u, def) => !!(def.start || (def.unlock && u.clears?.[def.unlock] > 0) || char(u, def.id).own);
-  // n회 뽑기. 재화가 모자라면 null
-  function pull(D, u, n, rand = Math.random) {
+  // 시리즈 모집: 신화·전설·리텍은 그 시리즈 캐릭터만, 시리즈 없는 "상시 모집"은 시리즈에 속하지 않은 캐릭터만. 희귀·영웅은 언제나 공통
+  const HIGH = ["신화", "전설", "리텍"];
+  const seriesOn = (s, now = Date.now()) => !s.off && (!s.start || Date.parse(s.start) <= now) && (!s.end || now < Date.parse(s.end));
+  const activeSeries = (D, now) => (D.config.series || []).filter(s => seriesOn(s, now));
+  const pool = (D, grade, series) => D.characters.filter(c => c.grade === grade && (!HIGH.includes(grade) || (c.series || "") === series));
+  // n회 뽑기. 재화가 모자라거나 끝난 시리즈면 null. 같은 등급 안에서는 weight(기본 1) 비율로 뽑힘
+  function pull(D, u, n, rand = Math.random, series = "", now = Date.now()) {
     const g = D.config.gacha;
+    if (series && !activeSeries(D, now).some(s => s.id === series)) return null;
     if (u.gems < g.cost * n) return null;
     u.gems -= g.cost * n;
-    const rates = Object.entries(g.rates).filter(([grade]) => D.characters.some(c => c.grade === grade));
+    const rates = Object.entries(g.rates).filter(([grade]) => pool(D, grade, series).length);
     const total = rates.reduce((a, [, r]) => a + r, 0);
     return Array.from({ length: n }, () => {
       let x = rand() * total;
       const grade = (rates.find(([, r]) => (x -= r) < 0) || rates[rates.length - 1])[0];
-      const list = D.characters.filter(c => c.grade === grade), def = list[Math.floor(rand() * list.length)];
+      const list = pool(D, grade, series), sum = list.reduce((a, c) => a + (c.weight ?? 1), 0);
+      let y = rand() * sum;
+      const def = list.find(c => (y -= c.weight ?? 1) < 0) || list[list.length - 1];
       const c = char(u, def.id), dup = owned(u, def);
       u.chars[def.id] = dup ? { ...c, dup: c.dup + 1 } : { ...c, own: true };
       return { def, dup };
@@ -54,6 +62,7 @@ const Growth = (() => {
       const e = { ...D.config.evolution.forms[f], ...(def.forms || {})[f] };
       if (f === c.form) { hp *= e.hpMult; atk *= e.atkMult; }
       for (const k of ["name", "color", "image"]) if (e[k]) out[k] = e[k];
+      for (const [k, v] of Object.entries(e.mod || {})) out[k] = { ...out[k], ...v };   // 형태별 능력 수치 변경 (예: heal.rate)
       // 같은 종류의 메즈는 새 값으로 교체
       for (const m of e.mez || []) out.mez = [...out.mez.filter(o => o.type !== m.type), m];
     }
@@ -121,6 +130,6 @@ const Growth = (() => {
     }).map(c => c.id);
     return got;
   }
-  return { state, owned, pull, exchange, char, playerLevel, levelCap, mult, grown, battleData, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
+  return { state, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, mult, grown, battleData, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
 })();
 if (typeof module !== "undefined") module.exports = Growth;

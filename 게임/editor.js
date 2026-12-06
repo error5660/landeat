@@ -21,6 +21,9 @@ function validate(d) {
     if ("grade" in u && !(u.cost >= 0 && u.cooldown >= 0)) wrong.push("생산 비용·재생산 대기");
     if (wrong.length) bad.push(`${u.name || u.id}: ${wrong.join(", ")} 확인`);
   }
+  const ids = (d.config.series || []).map(s => s.id);
+  for (const c of d.characters) if (c.series && !ids.includes(c.series)) bad.push(`${c.name}: 없는 시리즈 "${c.series}"`);
+  for (const s of d.config.series || []) if (s.start && s.end && Date.parse(s.start) >= Date.parse(s.end)) bad.push(`${s.name}: 모집 시작이 끝보다 늦음`);
   if (d.config.speed !== undefined && !(d.config.speed >= 0.5 && d.config.speed <= 3)) bad.push("전투 속도 배수는 0.5~3");
   if (!d.characters.some(c => c.start)) bad.push("처음 보유 캐릭터가 하나 이상 필요");
   if (d.stages.find(s => s.mode === "main") === undefined) bad.push("메인 스토리 스테이지가 하나 이상 필요");
@@ -31,11 +34,21 @@ function validate(d) {
   }
   return bad;
 }
-if (typeof module !== "undefined") module.exports = { validate };
+// 밸런스 비교표. 범위 공격(area·far)은 한 번에 3마리를 맞힌다고 가정. 전투력 = √(체력 × 초당 피해)
+function balanceRows(d) {
+  const rows = d.characters.map(c => {
+    const hits = c.attack === "area" || c.attack === "far" ? 3 : 1, dps = c.atk * hits / c.interval, power = Math.sqrt(c.hp * dps);
+    return { c, single: c.atk, area: c.atk * hits, dps, mezRate: (c.mez || []).reduce((a, m) => a + m.chance, 0) / c.interval, power,
+      perCost: power / Math.max(1, c.cost), perCooldown: dps / Math.max(1, c.cooldown), skill: c.active?.mult ? c.atk * c.active.mult * (c.active.hits || 1) : 0 };
+  });
+  for (const r of rows) { const same = rows.filter(x => x.c.grade === r.c.grade); r.diff = r.perCost / (same.reduce((a, x) => a + x.perCost, 0) / same.length) - 1; }
+  return rows;
+}
+if (typeof module !== "undefined") module.exports = { validate, balanceRows };
 
 if (typeof document !== "undefined") {
   const $ = s => document.querySelector(s);
-  const TABS = { stages: "스테이지", characters: "캐릭터", enemies: "적", baseSkills: "기지 기술", config: "게임 수치", users: "유저 관리" };
+  const TABS = { stages: "스테이지", characters: "캐릭터", series: "모집 시리즈", compare: "밸런스 비교", enemies: "적", baseSkills: "기지 기술", config: "게임 수치", users: "유저 관리" };
   let account = null, D = null, files = {}, tab = "stages", index = 0, users = [];
 
   Art.onLoad = () => { if (D) render(); };
@@ -145,23 +158,32 @@ if (typeof document !== "undefined") {
     const kinds = [
       ["split", "분열 (처치되면 작은 적으로 나뉨)", { into: u.id, count: 2 }, o => [field(o, "into", "분열해서 나올 적", "text", D.enemies.map(e => [e.id, e.name])), field(o, "count", "마릿수")]],
       ["burrow", "땅굴 이동", { every: 12, time: 2.5, speed: u.speed * 2, ready: 0.7 }, o => [field(o, "every", "사용 간격(초)"), field(o, "time", "땅속 시간(초)"), field(o, "speed", "땅속 이동 속도"), field(o, "ready", "나온 뒤 준비(초)")]],
-      ["heal", "치료 (주변 동료)", { every: 7, radius: 130, count: 3, rate: 0.06 }, o => [field(o, "every", "치료 간격(초)"), field(o, "radius", "범위 반경"), field(o, "count", "최대 마릿수 (1~이 값 무작위)"), field(o, "rate", "최대 체력 대비 회복 (0.06=6%)")]],
+      ["heal", "치료 (주변 동료)", { every: 7, radius: 130, count: 3, rate: 0.06 }, o => [field(o, "every", "치료 간격(초)"), field(o, "radius", "범위 반경"), field(o, "count", "최대 마릿수 (1~이 값 무작위)"), field(o, "exact", "항상 정확히 이 마릿수 (아군 지원형)", "checkbox"), field(o, "rate", "최대 체력 대비 회복 (0.06=6%)")]],
       ["shell", "포격 조준 시간", { delay: 1.2 }, o => [field(o, "delay", "착탄 표시 시간(초)")]],
       ["snipe", "저격 조준 시간", { delay: 1 }, o => [field(o, "delay", "조준선 표시 시간(초)")]],
       ["shield", "방패 (피해를 나눠 흡수)", { hp: 1000, absorb: 0.6 }, o => [field(o, "hp", "방패 내구도"), field(o, "absorb", "흡수 비율 (0.6 = 60%)")]],
       ["march", "진군 명령 (주변 동료 강화)", { every: 10, radius: 160, speed: 1.15, rate: 1.15, duration: 5 }, o => [field(o, "every", "사용 간격(초)"), field(o, "radius", "범위 반경"), field(o, "speed", "이동 속도 배수"), field(o, "rate", "공격 속도 배수"), field(o, "duration", "지속(초)")]],
+      ["guard", "방어 태세 (잠시 받는 피해 감소: 확률 / 체력 이하 한 번 / 주기 중 하나만 채움)", { chance: 0.15, v: 0.25, duration: 2 }, o => [field(o, "chance", "맞을 때 발동 확률 (0~1)"), field(o, "below", "체력이 이 비율 이하일 때 한 번 (0.4=40%)"), field(o, "every", "이 간격(초)마다"), field(o, "v", "피해 감소 (0.25=25%)"), field(o, "duration", "지속(초)")]],
       ["smash", "강타 (n번째 공격 대신)", { every: 3, mult: 1.6, radius: 130, push: 70, delay: 1 }, o => [field(o, "every", "일반 공격 몇 번마다"), field(o, "mult", "공격력 배수"), field(o, "radius", "범위 반경"), field(o, "push", "밀치는 거리"), field(o, "delay", "준비 시간(초)")]],
     ];
-    return kinds.filter(([k]) => (k !== "shell" || u.attack === "shell") && (k !== "snipe" || u.attack === "snipe")).map(([key, title, start, fields]) => group(title, ...(u[key]
+    return kinds.filter(([k]) => (k !== "shell" || u.attack === "shell") && (k !== "snipe" || u.attack === "snipe") && (!("grade" in u) || ["heal", "march", "guard"].includes(k))).map(([key, title, start, fields]) => group(title, ...(u[key]
       ? [...fields(u[key]), bar(button("이 능력 없애기", () => { delete u[key]; changed(); }, "danger"))]
       : [bar(button("+ 이 능력 주기", () => { u[key] = start; changed(); }))])));
   }
 
+  // 형태별로 바뀌는 능력 수치 (예: 3형태에서 회복량 5%→7%). 비워 둔 칸은 1형태 값 그대로
+  function modEditor(u, f, n) {
+    return ["guard", "heal", "march"].filter(k => u[k]).map(k => {
+      const m = (f.mod ||= {})[k] ||= {};
+      const keys = Object.keys(u[k]).filter(x => typeof u[k][x] === "number");
+      return group(`${n}형태에서 바뀌는 ${{ guard: "방어 태세", heal: "치료", march: "진군 명령" }[k]} 수치 (비우면 그대로)`, ...keys.map(x => field(m, x, `${x} (기본 ${u[k][x]})`)));
+    });
+  }
   function unitForm(u, isEnemy) {
     const basic = group("기본 정보", field(u, "name", "이름", "text"), field(u, "desc", isEnemy ? "소개 (도감에 나옴)" : "설명", "area"), field(u, "color", "색 (그림이 없을 때)", "color"),
       field(u, "size", "크기 배수 (비우면 1)"), asset(u, "image", "올린 그림 (있으면 우선)", "image"), asset(u, "sound", "공격 소리", "audio"));
     if (isEnemy) basic.append(field(u, "bounty", "처치 보상 자원"), field(u, "boss", "보스 (치료 대상 제외)", "checkbox"), field(u, "hidden", "도감에 숨김", "checkbox"));
-    else basic.append(field(u, "grade", "등급", "text", GRADES.map(g => [g, g])), field(u, "role", "역할", "text"), field(u, "start", "처음부터 보유", "checkbox"),
+    else basic.append(field(u, "grade", "등급", "text", GRADES.map(g => [g, g])), field(u, "series", "시리즈 (신화·전설·리텍은 그 시리즈 모집에서만 나옴)", "text", [["", "없음 (상시 모집)"], ...(D.config.series || []).map(s => [s.id, s.name])]), field(u, "weight", "같은 등급 안 뽑힘 가중치 (비우면 1)"), field(u, "role", "역할", "text"), field(u, "start", "처음부터 보유", "checkbox"),
       field(u, "unlock", "이 스테이지를 처음 깨면 획득 (지금은 쓰지 않음)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]),
       field(u, "dropStage", "클리어하면 얻을 수 있음 (스테이지)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]), field(u, "dropChance", "얻을 확률 (0.6 = 60%, 아직 없을 때만)"), field(u, "dropPity", "연속 실패 몇 번째 뒤 확정 (0이면 없음)"),
       field(u, "cost", "생산 비용"), field(u, "cooldown", "재생산 대기(초)"));
@@ -169,10 +191,13 @@ if (typeof document !== "undefined") {
       field(u, "range", "사거리"), field(u, "attack", "공격 방식", "text", [["single", "한 명"], ["area", "대상 주변 범위"], ["far", "원거리 구간 전부"], ...(isEnemy ? [["shell", "포격 (아군 밀집 지점)"], ["snipe", "저격 (가장 뒤 아군)"]] : [])]));
     if (u.attack === "area" || u.attack === "shell") battle.append(field(u, "splash", "범위 반경"));
     if (u.attack === "far" || u.attack === "shell" || u.attack === "snipe") { u.band ||= [100, u.range]; battle.append(field(u.band, 0, "구간 시작 거리"), field(u.band, 1, "구간 끝 거리")); }
+    else if (u.band) { battle.append(field(u.band, 0, "때릴 수 있는 최소 거리 (이보다 가까운 적은 못 때림)"), field(u.band, 1, "구간 끝 거리"), bar(button("최소 거리 없애기", () => { delete u.band; changed(); }, "danger"))); }
+    else if (!isEnemy) battle.append(bar(button("+ 최소 사거리 주기 (원거리 단일·범위)", () => { u.band = [100, u.range]; changed(); })));
     u.mez ||= [];
     const out = [preview(u), basic,
       picker(u, "sprite", "기본 도트 그림 (그림을 올리면 올린 그림이 우선)", Object.entries(Art.SPRITES), k => Art.img(Art.sprite(k, u.color || "#888888"))),
       battle, mezEditor(u)];
+    if (!isEnemy) out.push(...specials(u));
     if (isEnemy) {
       out.push(group("도감 글", field(u, "ability", "능력 설명", "area"), field(u, "look", "외형", "area")), ...specials(u));
       out.push(group("면역", ...Object.entries(MEZ_NAMES).map(([type, name]) => {
@@ -183,14 +208,16 @@ if (typeof document !== "undefined") {
       return out;
     }
     out.push(group("액티브 스킬", ...(u.active
-      ? [field(u.active, "name", "이름", "text"), field(u.active, "cooldown", "대기(초)"), field(u.active, "mult", "공격력 배수"), field(u.active, "radius", "범위"),
+      ? [field(u.active, "name", "이름", "text"), field(u.active, "cooldown", "대기(초)"), field(u.active, "mult", "공격력 배수 (비우면 피해 없음)"), field(u.active, "radius", "범위 반경"), field(u.active, "at", "겨냥 지점: 앞 몇 (비우면 사거리)"),
+         field(u.active, "hits", "타격 횟수 (비우면 1)"), field(u.active, "gap", "타격 간격(초)"), field(u.active, "stop", "범위 안 적 정지(초)"),
+         ...(() => { const s = u.active.slowAll; return s ? [field(s, "value", "적 전체 느려짐 (0.35=35%)"), field(s, "duration", "느려짐 지속(초)"), bar(button("전체 느려짐 없애기", () => { delete u.active.slowAll; changed(); }, "danger"))] : [bar(button("+ 적 전체 느려짐", () => { u.active.slowAll = { value: .3, duration: 3 }; changed(); }))]; })(),
          bar(button("스킬 없애기", () => { delete u.active; changed(); }, "danger"))]
       : [bar(button("+ 스킬 추가", () => { u.active = { name: "새 스킬", cooldown: 20, mult: 2, radius: 100 }; changed(); }))])));
     u.forms ||= {};
     for (const n of [2, 3]) {
       const f = u.forms[n] ||= {}, common = D.config.evolution.forms[n];
       out.push(group(`${n}형태 (비우면 공통값, 배수 ×${common.hpMult})`, field(f, "name", "이름", "text"), field(f, "hpMult", "체력 배수"), field(f, "atkMult", "공격 배수"),
-        field(f, "color", "색", "color"), asset(f, "image", "그림", "image")), mezEditor(f, `${n}형태에서 추가되는 능력`));
+        field(f, "color", "색", "color"), asset(f, "image", "그림", "image")), mezEditor(f, `${n}형태에서 추가되는 능력`), ...modEditor(u, f, n));
     }
     return out;
   }
@@ -237,7 +264,7 @@ if (typeof document !== "undefined") {
     for (const [k, v] of Object.entries(obj)) {
       const label = Array.isArray(obj) ? `${+k + 1}번` : LABELS[k] || k;
       if (typeof v === "number") g.append(field(obj, k, label));
-      else if (v && typeof v === "object" && k !== "sounds" && k !== "mez") g.append(Object.assign(tree(v, label), { className: "wide" }));
+      else if (v && typeof v === "object" && k !== "sounds" && k !== "mez" && k !== "series") g.append(Object.assign(tree(v, label), { className: "wide" }));
     }
     return g;
   }
@@ -266,6 +293,29 @@ if (typeof document !== "undefined") {
         if (tab === "stages") D.characters.forEach(c => { if (c.unlock === x.id) delete c.unlock; });
         index = Math.max(0, index - 1); changed();
       }, "danger"));
+  }
+
+  // 모집 시리즈: 기간·색·대표 캐릭터. 소속 캐릭터는 캐릭터 탭에서 시리즈를 고름
+  function seriesForm(s) {
+    const mem = D.characters.filter(c => c.series === s.id), art = s.art ||= [];
+    return [
+      group("미리보기", bar(...mem.map(c => make("figure", {}, pic(c, "px big"), make("figcaption", { textContent: `${c.name} (${c.grade})` }))))),
+      group("기본 정보", field(s, "name", "시리즈 이름", "text"), field(s, "tag", "한 줄 소개", "text"),
+        field(s, "theme", "배너 분위기", "text", [["campus", "캠퍼스"], ["stage", "무대"], ["city", "어두운 도시"], ["space", "우주"], ["plain", "기본"]]),
+        field(s, "color", "대표 색", "color"), field(s, "color2", "강조 색", "color"), asset(s, "image", "직접 그린 배너 (320×120 비율, 있으면 위에 덮어씀)", "image", 640)),
+      group("모집 기간 (비우면 제한 없음)", field(s, "start", "시작", "datetime-local"), field(s, "end", "종료", "datetime-local"), field(s, "off", "모집 중단 (기간과 무관하게 끔)", "checkbox"),
+        make("p", { className: "wide", textContent: "기간은 플레이어 기기 시계 기준입니다. 종료되면 이 시리즈 캐릭터는 어떤 모집에서도 나오지 않습니다." })),
+      group("배너에 크게 보일 캐릭터 (뒤 → 앞, 마지막이 가장 큼)", ...[0, 1, 2, 3].map(i => field(art, i, `${i + 1}번째`, "text", [["", "없음"], ...mem.map(c => [c.id, c.name])]))),
+      group("소속 캐릭터", make("p", { className: "wide", textContent: mem.map(c => `${c.grade} ${c.name}`).join(" · ") || "없음" })),
+    ];
+  }
+  function compareForm() {
+    const rows = balanceRows(D), pct = v => (v > 0 ? "+" : "") + Math.round(v * 100) + "%", n = v => Math.round(v * 10) / 10;
+    const th = ["이름", "등급", "단일 피해", "범위 피해(3마리)", "초당 기대 피해", "메즈 발동/초", "스킬 1회 피해", "전투력", "비용", "비용 대비", "재생산(초)", "재생산당 피해/초", "같은 등급 평균 대비"];
+    const body = rows.map(r => [r.c.name, r.c.grade, n(r.single), n(r.area), n(r.dps), n(r.mezRate), r.skill ? n(r.skill) : "-", Math.round(r.power), r.c.cost, n(r.perCost), r.c.cooldown, n(r.perCooldown), pct(r.diff)]);
+    const table = make("table", { className: "wide compare" }, make("thead", {}, make("tr", {}, ...th.map(t => make("th", { textContent: t })))),
+      make("tbody", {}, ...body.map((cells, i) => { const tr = make("tr", {}, ...cells.map(c => make("td", { textContent: c }))); if (Math.abs(rows[i].diff) > 0.4) tr.className = rows[i].diff > 0 ? "hot" : "cold"; return tr; })));
+    return [group("밸런스 비교 (레벨 1 기준)", make("p", { className: "wide", textContent: "전투력 = √(체력 × 초당 피해). 비용 대비 = 전투력 ÷ 비용. 같은 등급 평균보다 40% 넘게 강하면 빨강, 약하면 파랑. 숫자는 참고용이고 실제 판단은 ▶ 미리 해보기로 하세요." }), table)];
   }
 
   function userForm(u) {
@@ -314,10 +364,10 @@ if (typeof document !== "undefined") {
       button("게시본 불러오기", () => reload("loadGame", "지금 게시된 내용")),
       button("직전 게시본", () => reload("loadBackup", "직전에 게시했던 내용")),
       button("게시하기", publish, "main"));
-    const list = tab === "users" ? users : tab === "config" ? [] : D[tab];
+    const list = tab === "users" ? users : tab === "config" || tab === "compare" ? [] : tab === "series" ? D.config.series ||= [] : D[tab];
     index = Math.min(index, Math.max(0, list.length - 1));
     const item = list[index];
-    $("#list").hidden = tab === "config";
+    $("#list").hidden = tab === "config" || tab === "compare";
     $("#list").replaceChildren(
       ...(blank[tab] ? [listButtons()] : []),
       ...(list.length ? [search] : []),
@@ -334,8 +384,9 @@ if (typeof document !== "undefined") {
     if (tab === "config") {
       const sounds = D.config.sounds ||= {};
       content = [group("승리·패배 소리", asset(sounds, "win", "승리", "audio"), asset(sounds, "lose", "패배", "audio")), tree(D.config, "게임 수치")];
-    } else if (item) {
-      content = tab === "stages" ? stageForm(item) : tab === "users" ? userForm(item)
+    } else if (tab === "compare") content = compareForm();
+    else if (item) {
+      content = tab === "stages" ? stageForm(item) : tab === "series" ? seriesForm(item) : tab === "users" ? userForm(item)
         : tab === "baseSkills" ? [group(item.name, field(item, "name", "이름", "text"), field(item, "cooldown", "대기(초)"), field(item, "uses", "사용 횟수"), field(item, "power", "위력·배수·거리"),
             ...("range" in item ? [field(item, "range", "닿는 거리")] : []), ...("duration" in item ? [field(item, "duration", "지속(초)")] : []))]
         : unitForm(item, tab === "enemies");
