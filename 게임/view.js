@@ -36,7 +36,19 @@ const View = (() => {
     const rect = (x, y, wd, ht, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(wd), Math.round(ht)); };
     shake = Math.max(0, shake - dt);
     g.setTransform(1, 0, 0, 1, shake ? (Math.floor(t * 45) % 2 ? 2 : -2) : 0, 0);
-    g.drawImage(Art.background(B.stage.bg, w, h, ground), 0, 0);
+    g.clearRect(0, 0, w, h);
+    // 그림 배경은 낮은 해상도 도트판 뒤에 기기 해상도로 따로 그림 (선명하게)
+    let back = box.querySelector(".back");
+    if (!back) { back = document.createElement("canvas"); back.className = "back"; box.insertBefore(back, cv); }
+    const draw_ = Art.photo(B.stage.bg);
+    back.hidden = !draw_;
+    if (draw_) {
+      const W = Math.round(box.clientWidth * dpr), H = Math.round(box.clientHeight * dpr), id = `${B.stage.bg},${W},${H},${ground},${k}`;
+      if (back.dataset.id !== id) {
+        back.width = W; back.height = H; back.style.width = box.clientWidth + "px"; back.style.height = box.clientHeight + "px";
+        draw_(back.getContext("2d"), W, H, (ground + 4) * k); back.dataset.id = id;
+      }
+    } else g.drawImage(Art.background(B.stage.bg, w, h, ground), 0, 0);
     const custom = assets[B.stage.image];
     if (custom?.complete && custom.naturalWidth) {   // 지면 위를 비율 유지하며 가득 채움 (아래 정렬)
       const scale = Math.max(w / custom.naturalWidth, (ground - 1) / custom.naturalHeight);

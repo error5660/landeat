@@ -74,9 +74,12 @@ const Art = (() => {
     castle: { name: "대왕의 성", sky: ["#7a2f45", "#a8474c", "#d9795a"], far: "#4a2438", mid: "castle", ground: "#77717f", edge: "#9a93a3", dirt: "#3f3a49" },
     cave:   { name: "진화의 동굴", sky: ["#1d1830", "#282040", "#342a52"], far: "#171226", mid: "crystal", ground: "#4d4466", edge: "#6d6190", dirt: "#2a2340" },
   };
-  // 그림 파일 배경: img = 게임/bg 의 그림. 가운데를 기준으로 가득 채움(아래 정렬)
-  const IMAGE_BG = { meadow: "잔디 들판", street: "도시 거리", marsh: "안개 늪", manor: "달밤 저택", fort: "성벽 요새", crystal: "수정 동굴", factory: "밤의 공장", desert: "사막", moon: "달 기지", temple: "벚꽃 궁궐" };
-  for (const [k, name] of Object.entries(IMAGE_BG)) BACKGROUNDS["img_" + k] = { name, img: `bg/${k}.png`, tone: "#5a6a8a" };
+  // 그림 파일 배경 (게임/bg). gy = 그림에서 땅(발 닿는 곳)의 높이 비율, zoom = 1보다 작을수록 멀리서 본 듯 작게 (남는 위쪽은 하늘색으로 채움)
+  const PHOTO = {
+    meadow: ["잔디 들판", .81, .85], street: ["도시 거리", .83, .85], marsh: ["안개 늪", .85, .9], manor: ["달밤 저택", .9, .7], fort: ["성벽 요새", .895, .7],
+    crystal: ["수정 동굴", .92, .85], factory: ["밤의 공장", .88, .75], desert: ["사막", .857, .9], moon: ["달 기지", .77, .8], temple: ["벚꽃 궁궐", .835, .7]
+  };
+  for (const [k, [name, gy, zoom]] of Object.entries(PHOTO)) BACKGROUNDS["img_" + k] = { name, img: `bg/${k}.webp`, gy, zoom, tone: "#5a6a8a" };
   const pics = {};
   let notify = null, timer = 0;
   function picture(src) {
@@ -87,15 +90,31 @@ const Art = (() => {
     im.src = src;
     return im;
   }
-  function imageBackground(b, w, h) {
+  // 그림의 땅을 feet(발 높이)에 맞춰 g(W×H)에 그림. 위·아래가 남으면 그림 가장자리 색으로 채움
+  function fitPhoto(g, im, b, W, H, feet) {
+    const iw = im.naturalWidth, ih = im.naturalHeight;
+    const s = Math.max(feet / (b.gy * ih) * b.zoom, W / iw), x = (W - iw * s) / 2, y = feet - b.gy * ih * s;
+    const edge = (sy, from, to) => { const c = canvas(8, 1); c.getContext("2d").drawImage(im, 0, sy, iw, 2, 0, 0, 8, 1); g.imageSmoothingEnabled = true; g.drawImage(c, 0, from, W, to - from); };
+    if (y > 0) edge(0, 0, Math.ceil(y) + 1);
+    if (y + ih * s < H) edge(ih - 2, Math.floor(y + ih * s) - 1, H);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.drawImage(im, x, y, iw * s, ih * s);
+  }
+  function imageBackground(b, w, h, ground) {
     const im = picture(b.img);
     if (!im.complete || !im.naturalWidth) { const c = canvas(w, h), g = c.getContext("2d"); g.fillStyle = b.tone; g.fillRect(0, 0, w, h); return c; }   // 불러오는 동안 (저장 안 함)
-    const k = `bg${b.img},${w},${h}`;
+    const k = `bg${b.img},${w},${h},${ground}`;
     if (cache[k]) return cache[k];
-    const c = canvas(w, h), g = c.getContext("2d"), s = Math.max(w / im.naturalWidth, h / im.naturalHeight);
-    g.imageSmoothingEnabled = s < 1;
-    g.drawImage(im, (w - im.naturalWidth * s) / 2, h - im.naturalHeight * s, im.naturalWidth * s, im.naturalHeight * s);
+    const c = canvas(w, h);
+    fitPhoto(c.getContext("2d"), im, b, w, h, ground + 4);
     return cache[k] = c;
+  }
+  // 전투 화면용: 그림 배경이면 선명하게(기기 해상도로) 그리는 함수를, 아니면 null
+  function photo(key) {
+    const b = BACKGROUNDS[key];
+    if (!b?.img) return null;
+    const im = picture(b.img);
+    return im.complete && im.naturalWidth ? (g, W, H, feet) => fitPhoto(g, im, b, W, H, feet) : null;
   }
   // 고정된 모양이 나오도록 위치로 계산하는 가짜 난수
   const noise = n => { const x = Math.sin(n * 127.1) * 43758.5; return x - Math.floor(x); };
@@ -103,7 +122,7 @@ const Art = (() => {
     const k = `bg${key},${w},${h}`;
     if (cache[k]) return cache[k];
     const b = BACKGROUNDS[key] || BACKGROUNDS.yard;
-    if (b.img) return imageBackground(b, w, h);
+    if (b.img) return imageBackground(b, w, h, ground);
     const c = canvas(w, h), g = c.getContext("2d");
     const r = (x, y, wd, ht, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(wd), Math.round(ht)); };
     b.sky.forEach((col, i) => r(0, i * ground / 3, w, ground / 3 + 1, col));
@@ -202,5 +221,5 @@ const Art = (() => {
     return n;
   }
 
-  return { set onLoad(fn) { notify = fn; }, SPRITES, BACKGROUNDS, sprite, tint, background, base, icon, img };
+  return { photo, set onLoad(fn) { notify = fn; }, SPRITES, BACKGROUNDS, sprite, tint, background, base, icon, img };
 })();

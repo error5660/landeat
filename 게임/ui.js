@@ -306,7 +306,7 @@ function loop(now) {
         if (B.result === "win") for (let i = 0; i < 6; i++) setTimeout(() => FX.burst(innerWidth * Math.random(), innerHeight * Math.random() * .6, ["#ffd54f", "#ff4081", "#4fc3f7", "#fff"], 28, 160), i * 220);
       }
     }
-    hud(); View.draw($("#field canvas"), B, assets);
+    hud(); View.draw($("#field canvas:not(.back)"), B, assets);
   }
   else if (!$("#menu").hidden && page === "home")
     FX.home($("#scene"), D.characters.filter(c => Growth.owned(user, c)).slice(0, 6), D.enemies.slice(0, 4), now);
