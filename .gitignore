@@ -15,3 +15,5 @@
 !게임/bg/*.webp
 !게임/music/
 !게임/music/*.mp3
+!게임/*.webmanifest
+!게임/icon-*.png

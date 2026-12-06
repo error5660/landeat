@@ -6,6 +6,12 @@
 <title>땅따먹기</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#241d38">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 <div id="rotate">휴대폰을 가로로 돌려 주세요</div>
@@ -128,6 +134,10 @@
   <div id="deck"></div>
   <div id="over" hidden></div>
 </div>
+<div id="tools">
+  <button id="full" hidden>전체화면</button><button id="install" hidden>앱 설치</button>
+  <p id="hint" hidden>크롬 메뉴(⋮) → '앱 설치' 또는 '홈 화면에 추가'를 눌러 주세요</p>
+</div>
 <script src="data.js"></script>
 <script src="battle.js"></script>
 <script src="firebase-config.js"></script>
@@ -138,5 +148,6 @@
 <script src="audio.js"></script>
 <script src="fx.js"></script>
 <script src="ui.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

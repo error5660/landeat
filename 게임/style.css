@@ -250,3 +250,11 @@ dialog ul { list-style: none; padding: 0; line-height: 1.8; margin-bottom: 10px;
 #rates { width: min(760px, 100%); margin: 0 auto 8px; font-size: 12px; }
 #rate-list p { margin: 4px 0; line-height: 1.5; }
 #rate-list b { color: var(--g); }
+
+/* 앱 설치·전체화면 버튼은 메뉴 화면에서만. 노치 폰은 안전 영역만큼 띄움 */
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#tools { position: fixed; right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 60vw; }
+#tools button { font-size: 12px; padding: 5px 8px; }
+#tools p[hidden] { display: none; }
+#tools p { font-size: 12px; padding: 6px 8px; background: var(--ink); border: 2px solid var(--hi); }
+#battle:not([hidden]) ~ #tools { display: none; }
