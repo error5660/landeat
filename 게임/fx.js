@@ -28,16 +28,21 @@ const FX = (() => {
   }
 
   // 홈 화면: 마당에서 캐릭터들이 걸어다님
-  function home(cv, allies, enemies, now) {
+  function home(cv, allies, enemies, now, bg = "yard") {
     const k = Math.max(1, Math.floor(cv.clientHeight / 130)) || 1;
     const w = Math.ceil(cv.clientWidth / k), h = Math.ceil(cv.clientHeight / k);
     if (!w || !h) return;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const g = cv.getContext("2d"), ground = h - 24, t = still() ? 0 : now / 1000;
     g.imageSmoothingEnabled = false;
-    g.drawImage(Art.background("yard", w, h, ground), 0, 0);
+    g.drawImage(Art.background(bg, w, h, ground), 0, 0);
+    // 구름: 천천히 흘러감
+    for (let i = 0; i < 6; i++) { const x = (i * 97 + t * (4 + i)) % (w + 40) - 30, y = 10 + (i * 23) % 40; g.fillStyle = "#ffffffaa"; g.fillRect(x, y, 22, 5); g.fillRect(x + 5, y - 3, 12, 4); }
+    // 풀: 바람에 흔들림
+    for (let i = 0; i < w / 14; i++) { const x = i * 14 + (i * 7) % 9, sway = Math.round(Math.sin(t * 2 + i) * 1.5); g.fillStyle = "#2e7d32"; g.fillRect(x + sway, ground + 2, 1, 3); g.fillRect(x + 2, ground + 3, 1, 2); g.fillStyle = "#66bb6a"; g.fillRect(x + sway, ground + 1, 1, 1); }
     g.drawImage(Art.base(true), 4, ground - 62); g.drawImage(Art.base(false), w - 48, ground - 62);
-    for (let i = 0; i < 6; i++) { g.fillStyle = "#ffffffaa"; g.fillRect((i * 97 + t * (6 + i)) % (w + 30) - 20, 12 + (i * 23) % 40, 18, 4); }
+    // 깃발: 두 기지 꼭대기에서 펄럭임 (그림 속 깃발 위치에 덧그림)
+    for (const [fx0, col] of [[4 + 22, "#3a1c2c"], [w - 48 + 22, "#42a5f5"]]) for (let i = 0; i < 9; i++) { g.fillStyle = col; g.fillRect(fx0 + i, ground - 62 + 3 + Math.round(Math.sin(t * 6 - i * .6) * 1.2), 1, 5 - (i > 6 ? 1 : 0)); }
     const walk = (list, dir, speed) => list.forEach((d, i) => {
       const span = w + 60, x = ((i * span / list.length + t * speed * (1 + i % 3 * .15)) % span);
       const px = dir > 0 ? x - 30 : w + 30 - x, hop = Math.round(Math.abs(Math.sin(t * 7 + i)) * 3), size = Math.round(26 * (d.size || 1));

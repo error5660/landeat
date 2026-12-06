@@ -22,19 +22,40 @@
 <div id="menu" hidden>
   <header>
     <button id="back">◀ 뒤로</button><h1 id="title"></h1>
-    <span id="res" class="chip" role="status"></span>
+    <div id="hud" role="status">
+      <span id="saved"></span>
+      <img id="avatar" class="px" alt="">
+      <div id="lv"><span><b id="who"></b> <em id="lvnum"></em></span><div class="meter"><i id="lvfill"></i></div></div>
+      <span class="cur" title="보석"><img class="px" data-icon="gem" alt="보석"><b id="cur-gems"></b></span>
+      <span class="cur" title="경험치 재화"><img class="px" data-icon="star" alt="경험치"><b id="cur-xp"></b></span>
+      <span class="cur" title="성장 재료"><img class="px" data-icon="cube" alt="재료"><b id="cur-mats"></b></span>
+      <button id="settings" aria-label="설정"><img class="px" data-icon="gear" alt=""></button>
+    </div>
   </header>
   <main>
     <section id="page-home">
-      <div id="hero-scene"><canvas id="scene" class="px"></canvas><strong id="logo">땅따먹기</strong></div>
+      <div id="hero-scene">
+        <canvas id="scene" class="px"></canvas>
+        <div id="story">
+          <small id="story-chap">메인 스토리</small>
+          <h2 id="story-name"></h2>
+          <div class="meter"><i id="story-fill"></i></div>
+          <small id="story-text"></small>
+        </div>
+        <button id="story-go" class="primary">전투 시작</button>
+      </div>
       <nav id="tiles">
-        <button data-go="stages" class="big"><img class="px" data-icon="skill" alt="">전투</button>
-        <button data-go="deck"><img class="px" data-icon="people" alt="">편성</button>
-        <button data-go="gacha"><img class="px" data-icon="coin" alt="">가차</button>
-        <button data-go="grow"><img class="px" data-icon="heal" alt="">성장</button>
-        <button data-go="codex"><img class="px" data-icon="stop" alt="">적 도감</button>
+        <button data-go="stages" style="--c:#b8434e;--hi:#e5707a"><canvas data-big="battle" class="px" width="20" height="20"></canvas><b>전투</b><small>다양한 스테이지에 도전하기</small></button>
+        <button data-go="deck" style="--c:#3f6fb0;--hi:#7aa6e0"><canvas data-big="deck" class="px" width="20" height="20"></canvas><b>편성</b><small>나만의 8인 전투 덱 만들기</small></button>
+        <button data-go="gacha" style="--c:#8e3f8f;--hi:#c06cc1"><canvas data-big="gacha" class="px" width="20" height="20"></canvas><b>모집</b><small>새로운 캐릭터 모집하기</small></button>
+        <button data-go="grow" style="--c:#3f8f5a;--hi:#6cc28a"><canvas data-big="grow" class="px" width="20" height="20"></canvas><b>성장</b><small>캐릭터 레벨업 및 진화</small></button>
+        <button data-go="codex" style="--c:#b8862b;--hi:#e0b25c"><canvas data-big="codex" class="px" width="20" height="20"></canvas><b>도감</b><small>아군과 적 캐릭터 확인하기</small></button>
       </nav>
-      <p class="row center"><span id="who"></span><button id="logout" hidden>로그아웃</button><button id="reset" hidden>계정 초기화</button><span id="saved" role="status"></span></p>
+      <div id="cards">
+        <button class="info-card" disabled><img class="px" data-icon="lock" alt=""><b>오늘의 임무</b><small>준비 중</small></button>
+        <button class="info-card" disabled><img class="px" data-icon="lock" alt=""><b>출석 보상</b><small>준비 중</small></button>
+        <div class="info-card news"><b>업데이트 소식</b><ul id="news"></ul></div>
+      </div>
     </section>
     <section id="page-stages" hidden>
       <div id="chapters"></div>
@@ -44,16 +65,19 @@
       </div>
     </section>
     <section id="page-deck" hidden>
-      <h2>출전 덱 <span id="count"></span></h2><div class="grid" id="chars"></div>
+      <h2>출전 덱 <span id="count"></span></h2><div id="slots"></div><div class="grid" id="chars"></div>
       <h2>기지 기술</h2><div class="grid" id="skills"></div>
     </section>
     <section id="page-gacha" hidden>
+      <h2 class="center">상시 모집</h2>
       <div id="machine" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="row center"><button id="pull1" class="primary"></button><button id="pull10" class="primary"></button></div>
       <p id="odds" class="center"></p><p class="center"><button id="got" hidden>뽑은 캐릭터 상세 보기</button></p>
       <dialog id="detail" aria-label="뽑은 캐릭터"><ul id="results"></ul><form method="dialog"><button>닫기</button></form></dialog>
+      <p class="center"><button disabled>이벤트 모집 · 준비 중</button></p>
     </section>
     <section id="page-codex" hidden>
+      <div id="codex-tabs" class="row"><button data-tab="ally">아군</button><button data-tab="enemy">적</button></div>
       <div id="codex-list" class="grid"></div>
       <div id="codex-view"></div>
     </section>
@@ -63,6 +87,15 @@
       <div id="roster"></div>
     </section>
   </main>
+  <dialog id="settings-dialog" aria-label="설정">
+    <h2>설정</h2>
+    <div class="set-list">
+      <button disabled>소리 · 준비 중</button><button disabled>음악 · 준비 중</button><button disabled>그래픽 · 준비 중</button>
+    </div>
+    <h2>계정</h2>
+    <div class="set-list"><button id="logout" hidden>로그아웃</button><button id="reset" hidden>계정 초기화</button></div>
+    <form method="dialog"><button>닫기</button></form>
+  </dialog>
   <dialog id="reset-dialog" aria-label="계정 초기화">
     <h2>계정 초기화</h2>
     <p id="reset-text"></p>

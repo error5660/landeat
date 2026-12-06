@@ -223,6 +223,11 @@ const Art = (() => {
     stop: ["#ffeb3b", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX...", "...XX...", "..X..X..", ".X.XX.X.", "XXXXXXXX"],
     slow: ["#4fc3f7", "..XXXX..", "..XXXX..", "..XXXX..", "..XXXX..", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX..."],
     weaken: ["#ff8a65", "......X.", ".....XX.", "....XX..", "........", "X.X.....", ".X......", "X.X.....", "........"],
+    gem: ["#4dd0e1", "..XXXX..", ".XXXXXX.", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX...", "........", "........"],
+    star: ["#ffd54f", "...XX...", "...XX...", "XXXXXXXX", ".XXXXXX.", "..XXXX..", ".XX..XX.", "XX....XX", "........"],
+    cube: ["#bcaaa4", "XXXXXXXX", "XXXXXXXX", "XX.XX.XX", "XXXXXXXX", "XXXXXXXX", "XX.XX.XX", "XXXXXXXX", "XXXXXXXX"],
+    gear: ["#cfd8dc", "...XX...", "X.XXXX.X", ".XX..XX.", "XX....XX", "XX....XX", ".XX..XX.", "X.XXXX.X", "...XX..."],
+    lock: ["#9e92b8", "..XXXX..", ".XX..XX.", ".XX..XX.", "XXXXXXXX", "XXXXXXXX", "XXX..XXX", "XXX..XXX", "XXXXXXXX"],
     disable: ["#e040fb", "XX....XX", "XXX..XXX", ".XXXXXX.", "..XXXX..", "..XXXX..", ".XXXXXX.", "XXX..XXX", "XX....XX"],
   };
   function icon(key) {
@@ -235,6 +240,32 @@ const Art = (() => {
     return cache[k] = c;
   }
 
+  // ---- 큰 메뉴 아이콘 (20x20, 여러 색): 칠하는 순서대로 [x, y, w, h, 색] 또는 [x0, y0, x1, y1, 굵기, 색] ----
+  const BIG = {
+    battle: [[3, 3, 14, 14, 2, "#eceff1"], [10, 14, 14, 10, 2, "#ffd54f"], [14, 14, 17, 17, 2, "#8d5a33"],
+      [16, 3, 5, 14, 2, "#cfd8dc"], [6, 9, 10, 13, 2, "#ffd54f"], [5, 14, 2, 17, 2, "#8d5a33"], [3, 3, 8, 8, 1, "#ffffff"]],
+    deck: [[1, 6, 8, 11, "#3f6fb0"], [5, 3, 8, 11, "#5b8fd6"], [9, 5, 9, 12, "#f5e6c8"], [12, 8, 3, 3, "#f2c9a0"], [11, 12, 5, 4, "#d34a4a"], [11, 7, 5, 1, "#3a2a20"]],
+    gacha: [[6, 2, 8, 2, "#e5534b"], [4, 4, 12, 6, "#e5534b"], [4, 10, 12, 6, "#f5f5f5"], [6, 16, 8, 2, "#f5f5f5"], [4, 9, 12, 2, "#37474f"], [6, 5, 3, 2, "#ff9a94"], [12, 13, 3, 3, "#cfd8dc"], [16, 2, 2, 2, "#ffd54f"], [2, 14, 2, 2, "#ffd54f"]],
+    grow: [[8, 2, 4, 2, "#66bb6a"], [6, 4, 8, 2, "#66bb6a"], [4, 6, 12, 2, "#66bb6a"], [8, 8, 4, 8, "#66bb6a"], [3, 16, 14, 3, "#ffd54f"], [9, 4, 2, 2, "#a5d6a7"], [9, 9, 1, 6, "#a5d6a7"]],
+    codex: [[3, 3, 14, 15, "#8e4a3a"], [5, 4, 11, 13, "#f5e6c8"], [3, 3, 3, 15, "#6d3328"], [8, 7, 6, 1, "#a1887f"], [8, 10, 6, 1, "#a1887f"], [8, 13, 4, 1, "#a1887f"], [14, 3, 2, 6, "#e5534b"]],
+  };
+  function big(key) {
+    const k = "big" + key;
+    if (cache[k]) return cache[k];
+    const c = canvas(20, 20), g = c.getContext("2d");
+    for (const s of BIG[key]) {
+      const seg = s.length === 6, col = s[s.length - 1];
+      if (seg) {
+        const [x0, y0, x1, y1, t] = s, n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+        for (const [pad, color] of [[1, OUT], [0, col]]) for (let i = 0; i <= n; i++) { g.fillStyle = color; g.fillRect(Math.round(x0 + (x1 - x0) * i / n) - pad, Math.round(y0 + (y1 - y0) * i / n) - pad, t + pad * 2, t + pad * 2); }
+      } else {
+        const [x, y, w, h] = s;
+        g.fillStyle = OUT; g.fillRect(x - 1, y - 1, w + 2, h + 2); g.fillStyle = col; g.fillRect(x, y, w, h);
+      }
+    }
+    return cache[k] = c;
+  }
+
   // 캔버스를 <img> 로 (카드·버튼용)
   function img(source, className = "px") {
     const n = new Image();
@@ -242,5 +273,5 @@ const Art = (() => {
     return n;
   }
 
-  return { photo, set onLoad(fn) { notify = fn; }, SPRITES, BACKGROUNDS, sprite, tint, background, base, icon, img };
+  return { photo, set onLoad(fn) { notify = fn; }, SPRITES, BACKGROUNDS, sprite, tint, background, base, icon, big, img };
 })();

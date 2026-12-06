@@ -41,15 +41,15 @@ const make = (tag, className, ...children) => { const n = document.createElement
 const portrait = def => assets[def.image]?.src ? Object.assign(new Image(), { src: assets[def.image].src, className: "px", alt: "" }) : Art.img(Art.sprite(def.sprite, def.color));
 
 // 화면 전환: home | stages | deck | gacha | grow
-const TITLES = { home: "땅따먹기", stages: "전투", deck: "편성", gacha: "가차", grow: "성장", codex: "적 도감" };
+const TITLES = { home: "땅따먹기", stages: "전투", deck: "편성", gacha: "모집", grow: "성장", codex: "도감" };
 let page = "home";
-const CHAPTERS = [["main", "메인 스토리", "castle", "순서대로 땅을 넓혀라"], ["explore", "지역 탐사", "cave", "진화 재료를 찾아라"], ["special", "특수 작전", "house", "특별한 전장"]];
+const CHAPTERS = [["main", "메인 스토리", "castle", "순서대로 땅을 넓혀라"], ["explore", "지역 탐사", "cave", "진화 재료를 찾아라"], ["special", "특별 작전", "house", "특별한 전장"]];
 let chapter = null, focus = null;
 function go(name) {
   if (name === "stages" && page !== "deck") chapter = null;
   page = name;
   for (const key in TITLES) $("#page-" + key).hidden = key !== name;
-  $("#back").hidden = name === "home";
+  $("#back").hidden = name === "home"; $("#menu").classList.toggle("home", name === "home");
   menu();
 }
 function back() {
@@ -95,10 +95,55 @@ function menu() {
   });
   fill("#skills", D.baseSkills, s => [Art.img(Art.icon(s.id)), make("b", "", s.name), make("small", "", `${s.uses}회`)], s => pick.skill === s.id, s => { pick.skill = s.id; saveDeck(); });
   growthMenu(); codexMenu();
-  $("#res").textContent = `Lv${Growth.playerLevel(D, user)} · 보석 ${user.gems} · 경험치 ${user.xp} · 재료 ${user.mats}`;
+  header(); lobby();
   $("#count").textContent = `${pick.deck.length}/8`;
   $("#start").disabled = !pick.deck.length || !pick.stage;
 }
+// ---- 메인 로비: 헤더(레벨·재화), 배너(현재 스테이지), 소식 ----
+const NEWS = ["적 도감과 새 적 5종이 추가됐어요", "계정 초기화를 설정에서 할 수 있어요 (하루 3번)", "스테이지를 거듭 깰수록 경험치 보상이 줄어요"];
+// 숫자가 바뀌면 세어 올라가며 튐
+function tick(node, to) {
+  const from = Number(node.dataset.v);
+  node.dataset.v = to;
+  if (Number.isNaN(from) || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return void (node.textContent = to);
+  const t0 = performance.now();
+  node._t = t0;
+  node.classList.remove("bump"); void node.offsetWidth; node.classList.add("bump");
+  const step = n => { if (node._t !== t0) return; const q = Math.min(1, (n - t0) / 450); node.textContent = Math.round(from + (to - from) * q); if (q < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function header() {
+  const pl = Growth.playerLevel(D, user), per = D.config.player.xpPerLevel;
+  $("#lvnum").textContent = "Lv" + pl;
+  $("#lvfill").style.width = user.playerXp % per / per * 100 + "%";
+  $("#lv").title = `다음 레벨까지 ${per - user.playerXp % per} 경험치`;
+  tick($("#cur-gems"), user.gems); tick($("#cur-xp"), user.xp); tick($("#cur-mats"), user.mats);
+  const lead = D.characters.find(c => c.id === pick.deck[0]) || D.characters.find(c => Growth.owned(user, c));
+  if (lead) $("#avatar").src = portrait(lead).src;
+}
+// 지금 해야 할 메인 스토리: 열려 있는 첫 미클리어, 다 깼으면 마지막
+function nextStory() {
+  const main = D.stages.filter(s => s.mode === "main"), open = main.filter(s => isOpen(D.stages, s, user.clears));
+  return { main, stage: open.find(s => !user.clears[s.id]) || main[main.length - 1], done: main.every(s => user.clears[s.id]) };
+}
+function lobby() {
+  const { main, stage, done } = nextStory(), cleared = main.filter(s => user.clears[s.id]).length, m = /^(\d+)\.\s*(.*)$/.exec(stage.name);
+  $("#story-chap").textContent = "메인 스토리";
+  $("#story-name").textContent = m ? `스테이지 ${m[1]} · ${m[2]}` : stage.name;
+  $("#story-fill").style.width = cleared / main.length * 100 + "%";
+  $("#story-text").textContent = `메인 스토리 ${cleared} / ${main.length}${done ? " · 모두 클리어" : ""}`;
+  $("#story-go").textContent = done ? "다시 도전" : "전투 시작"; $("#story-go").disabled = !pick.deck.length;
+  $("#news").replaceChildren(...NEWS.map(t => make("li", "", t)));
+  const slots = [...Array(8)].map((_, i) => {
+    const c = D.characters.find(x => x.id === pick.deck[i]);
+    const b = c ? make("button", "", portrait(c)) : make("button", "empty");
+    if (c) { b.title = c.name + " (누르면 빼기)"; b.onclick = () => { pick.deck.splice(i, 1); saveDeck(); menu(); }; } else b.disabled = true;
+    return b;
+  });
+  $("#slots").replaceChildren(...slots);
+}
+$("#story-go").onclick = () => { pick.stage = nextStory().stage.id; start(); };
+$("#settings").onclick = () => $("#settings-dialog").showModal();
 function saveDeck() {
   const deck = [...pick.deck], skill = pick.skill;
   if (account) save(() => account.saveSettings(deck, skill));
@@ -183,29 +228,35 @@ function growthMenu() {
 }
 // ---- 적 도감 ----
 const MEZ = { push: "밀치기", stop: "정지", slow: "느려짐", weaken: "약화", disable: "불구" };
-let codexFocus = null;
+let codexFocus = null, codexTab = "ally";
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { codexTab = b.dataset.tab; codexFocus = null; menu(); });
 function codexMenu() {
-  const list = D.enemies.filter(e => !e.hidden);
-  if (!list.some(e => e.id === codexFocus)) codexFocus = list[0]?.id;
+  const ally = codexTab === "ally", list = ally ? D.characters : D.enemies.filter(e => !e.hidden), known = d => !ally || Growth.owned(user, d);
+  document.querySelectorAll("[data-tab]").forEach(b => { b.classList.toggle("on", b.dataset.tab === codexTab); b.setAttribute("aria-pressed", b.dataset.tab === codexTab); });
+  if (!list.some(e => e.id === codexFocus && known(e))) codexFocus = list.find(known)?.id;
   $("#codex-list").replaceChildren(...list.map(e => {
-    const b = make("button", "card" + (e.id === codexFocus ? " on" : ""), portrait(e), make("b", "", e.name));
+    const on = e.id === codexFocus, b = make("button", "card" + (on ? " on" : "") + (known(e) ? "" : " locked"), portrait(e), make("b", "", known(e) ? e.name : "???"));
+    b.disabled = !known(e);
     b.onclick = () => { codexFocus = e.id; menu(); };
-    b.setAttribute("aria-pressed", e.id === codexFocus);
+    b.setAttribute("aria-pressed", on);
     return b;
   }));
   const e = list.find(x => x.id === codexFocus);
   if (!e) return $("#codex-view").replaceChildren();
-  const way = { single: "한 명", area: `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack;
-  const stats = [["체력", e.hp], ["공격력", e.atk], ["공격 방식", way], ["사거리", e.attack === "shell" || e.attack === "far" ? e.band.join("~") : e.range], ["공격 주기", e.interval + "초"], ["이동 속도", e.speed], ["처치 보상", e.bounty]];
+  const way = { single: "한 명", area: `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack || "한 명";
+  const reach = e.attack === "shell" || e.attack === "far" ? e.band.join("~") : e.range;
+  const stats = ally
+    ? [["등급", e.grade], ["역할", e.role], ["코스트", e.cost], ["체력", e.hp], ["공격력", e.atk], ["공격 방식", way], ["사거리", reach], ["공격 주기", e.interval + "초"], ["이동 속도", e.speed]]
+    : [["체력", e.hp], ["공격력", e.atk], ["공격 방식", way], ["사거리", reach], ["공격 주기", e.interval + "초"], ["이동 속도", e.speed], ["처치 보상", e.bounty]];
   const line = (title, text) => text ? make("div", "block", make("h3", "", title), make("p", "", text)) : "";
   const extra = [...(e.mez || []).map(m => `${MEZ[m.type]} ${Math.round(m.chance * 100)}%`), ...(e.immune || []).map(t => `${MEZ[t]} 면역`)];
   const tag = e.boss ? make("span", "grade", "보스") : "";
   tag && (tag.style.background = "#b71c1c");
   $("#codex-view").replaceChildren(
-    make("div", "", Object.assign(portrait(e), { className: "px portrait" })),
+    Object.assign(portrait(e), { className: "px portrait" }),
     make("div", "info", make("h2", "", e.name, " ", tag), line("소개", e.desc),
       make("div", "facts", ...stats.map(([k, v]) => make("span", "", make("em", "", k), String(v)))),
-      line("능력", e.ability), line("부가 효과·면역", extra.join(" · ")), line("외형", e.look)));
+      line("능력", ally ? e.active && `${e.active.name} (재사용 ${e.active.cooldown}초)` : e.ability), line("부가 효과·면역", extra.join(" · ")), line("외형", e.look)));
 }
 function bar(value, max) {
   const fill = make("i", "");
@@ -229,6 +280,14 @@ $("#got").onclick = () => $("#detail").showModal();
 $("#pull1").onclick = () => gacha(1);
 $("#pull10").onclick = () => gacha(10);
 
+let sceneBg = null;
+function sceneFrame(now) {
+  const s = nextStory().stage, ids = [...new Set(s.waves.map(w => w.enemy))], cv = $("#scene");
+  const foes = ids.map(id => D.enemies.find(e => e.id === id)).filter(Boolean).slice(0, 4);
+  const team = pick.deck.map(id => D.characters.find(c => c.id === id)).filter(Boolean);
+  if (sceneBg !== s.id) { if (sceneBg) { cv.classList.remove("swap"); void cv.offsetWidth; cv.classList.add("swap"); } sceneBg = s.id; }
+  FX.home(cv, team.length ? team : D.characters.filter(c => Growth.owned(user, c)).slice(0, 6), foes.length ? foes : D.enemies.slice(0, 4), now, s.bg);
+}
 function start() {
   saveDeck();
   B = createBattle(Growth.battleData(D, user), pick.stage, pick.deck, pick.skill, Growth.playerLevel(D, user));
@@ -335,7 +394,7 @@ function loop(now) {
     hud(); View.draw($("#field canvas:not(.back)"), B, assets);
   }
   else if (!$("#menu").hidden && page === "home")
-    FX.home($("#scene"), D.characters.filter(c => Growth.owned(user, c)).slice(0, 6), D.enemies.slice(0, 4), now);
+    sceneFrame(now);
   requestAnimationFrame(loop);
 }
 
@@ -344,6 +403,7 @@ addEventListener("pointerdown", e => { if (e.target.closest?.("#menu button:not(
 $("#back").onclick = back;
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
 document.querySelectorAll("[data-icon]").forEach(n => n.src = Art.icon(n.dataset.icon).toDataURL());
+document.querySelectorAll("[data-big]").forEach(n => n.getContext("2d").drawImage(Art.big(n.dataset.big), 0, 0));
 $("#wallet").onclick = () => !paused && B.upgradeWallet();
 $("#skill").onclick = () => !paused && B.useSkill();
 $("#pause").onclick = () => { if (!B.result) { paused = true; overlay("일시정지"); } };
@@ -416,6 +476,7 @@ function resetInfo() {
   return { recent, left, wait };
 }
 $("#reset").onclick = () => {
+  $("#settings-dialog").close();
   const { left, wait } = resetInfo();
   $("#reset-text").textContent = left > 0
     ? `캐릭터·레벨·재화·클리어 기록이 전부 사라지고 처음 상태로 돌아갑니다. 절대 되돌릴 수 없습니다. 24시간 동안 남은 초기화 횟수: ${left}번`
