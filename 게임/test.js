@@ -175,6 +175,6 @@ Object.assign(global, { addEventListener() {}, document: { addEventListener() {}
 const { Sound } = require("./audio.js");
 const track = id => Sound.stageTrack(D.stages.find(s => s.id === id), D);
 assert.deepStrictEqual(["s1", "s3", "s4", "s5", "s12", "s16", "s20", "s25", "e1"].map(track), ["battle", "swamp", "haunt", "boss", "haunt", "hard", "boss", "boss", "crystal"]);
-assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`music/${n}.mp3`)), "음악 파일이 모두 있음");
+assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirname}/music/${n}.mp3`)), "음악 파일이 모두 있음");
 assert.deepStrictEqual(validate(D), []);
 console.log("OK");
