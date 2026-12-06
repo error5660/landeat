@@ -42,12 +42,17 @@ const portrait = def => assets[def.image]?.src ? Object.assign(new Image(), { sr
 // 화면 전환: home | stages | deck | gacha | grow
 const TITLES = { home: "땅따먹기", stages: "전투", deck: "편성", gacha: "가차", grow: "성장" };
 let page = "home";
+const CHAPTERS = [["main", "메인 스토리", "castle", "순서대로 땅을 넓혀라"], ["explore", "지역 탐사", "cave", "진화 재료를 찾아라"], ["special", "특수 작전", "house", "특별한 전장"]];
+let chapter = null, focus = null;
 function go(name) {
+  if (name === "stages" && page !== "deck") chapter = null;
   page = name;
   for (const key in TITLES) $("#page-" + key).hidden = key !== name;
-  $("#title").textContent = TITLES[name];
   $("#back").hidden = name === "home";
   menu();
+}
+function back() {
+  if (page === "stages" && chapter) { chapter = null; menu(); } else go("home");
 }
 
 function menu() {
@@ -60,13 +65,26 @@ function menu() {
     });
   };
   const open = s => isOpen(D.stages, s, user.clears);
-  fill("#stages", D.stages, s => [make("span", "thumb"), make("b", "", (user.clears[s.id] ? "✔ " : open(s) ? "" : "🔒 ") + s.name),
+  $("#title").textContent = page === "stages" && chapter ? CHAPTERS.find(c => c[0] === chapter)[1] : TITLES[page];
+  $("#chapters").hidden = !!chapter; $("#stage-view").hidden = !chapter;
+  $("#chapters").replaceChildren(...CHAPTERS.map(([mode, name, bg, text]) => {
+    const list = D.stages.filter(s => s.mode === mode);
+    const b = make("button", "chapter", make("b", "", name), make("small", "", text),
+      make("span", "", list.length ? `${list.filter(s => user.clears[s.id]).length}/${list.length} 클리어` : "준비 중"));
+    b.disabled = !list.length;
+    b.style.backgroundImage = `linear-gradient(#1b142655, #1b1426dd), url(${Art.background(bg, 120, 150, 120).toDataURL()})`;
+    b.onclick = () => { chapter = mode; const open_ = list.filter(open); pick.stage = (open_.find(s => !user.clears[s.id]) || open_.pop()).id; menu(); };
+    return b;
+  }));
+  const shown = D.stages.filter(s => s.mode === chapter);
+  if (chapter && !shown.some(s => s.id === pick.stage)) pick.stage = shown.find(open)?.id;
+  fill("#stages", shown, s => [make("span", "thumb"), make("b", "", (user.clears[s.id] ? "✔ " : open(s) ? "" : "🔒 ") + s.name),
     make("small", "", s.difficulty ? "★".repeat(Math.max(0, Math.min(5, s.difficulty))) : "")], s => pick.stage === s.id, s => pick.stage = s.id);
   [...$("#stages").children].forEach((b, i) => {
-    b.disabled = !open(D.stages[i]);
-    b.firstChild.style.backgroundImage = `url(${Art.background(D.stages[i].bg, 160, 90, 72).toDataURL()})`;
+    b.disabled = !open(shown[i]);
+    b.firstChild.style.backgroundImage = `url(${Art.background(shown[i].bg, 160, 90, 72).toDataURL()})`;
   });
-  $("#desc").textContent = D.stages.find(s => s.id === pick.stage).desc || "";
+  $("#desc").textContent = D.stages.find(s => s.id === pick.stage)?.desc || "";
   const mine = D.characters.filter(c => Growth.owned(user, c));
   pick.deck = pick.deck.filter(id => mine.some(c => c.id === id));
   fill("#chars", mine, c => [portrait(c), make("b", "", c.name), make("small", "", `${c.role} · ${c.cost}`)], c => pick.deck.includes(c.id), c => {
@@ -78,7 +96,7 @@ function menu() {
   growthMenu();
   $("#res").textContent = `Lv${Growth.playerLevel(D, user)} · 보석 ${user.gems} · 경험치 ${user.xp} · 재료 ${user.mats}`;
   $("#count").textContent = `${pick.deck.length}/8`;
-  $("#start").disabled = !pick.deck.length;
+  $("#start").disabled = !pick.deck.length || !pick.stage;
 }
 function saveDeck() {
   const deck = [...pick.deck], skill = pick.skill;
@@ -92,49 +110,93 @@ function grow(change) {
   menu();
 }
 
+// 구매 + 연출
+function upgrade(change, label) {
+  let ok = false;
+  grow(() => ok = change());
+  if (!ok) return;
+  FX.burstAt($("#hero .portrait") || $("#hero"), ["#ffd54f", "#fff", "#80deea"], 36, 140);
+  FX.pop(label, $("#hero"));
+}
+
 function growthMenu() {
-  const pl = Growth.playerLevel(D, user), cap = Growth.levelCap(D, user);
-  $("#level").textContent = `플레이어 Lv${pl} (${user.playerXp % D.config.player.xpPerLevel}/${D.config.player.xpPerLevel}) · 캐릭터 레벨 제한 ${cap}`;
-  $("#power").replaceChildren();
-  for (const [key, name] of [["max", "지갑 최대치"], ["regen", "충전 속도"]]) {
-    const cost = Growth.powerCost(D, user, key);
-    const b = el($("#power"), `${name} ${user.power[key]}단계 ▲ ${cost === null ? "최대" : cost}`, () => grow(() => Growth.powerUp(D, user, key)));
-    b.disabled = cost === null || user.xp < cost;
-  }
-  $("#grow").replaceChildren();
+  const pl = Growth.playerLevel(D, user), cap = Growth.levelCap(D, user), per = D.config.player.xpPerLevel;
+  $("#level").replaceChildren(make("b", "", `플레이어 Lv${pl}`), bar(user.playerXp % per, per), make("span", "", `캐릭터 레벨 제한 ${cap}`));
   for (const n of [1, 10]) {
     const b = $("#pull" + n), price = D.config.gacha.cost * n;
     b.textContent = `${n}회 뽑기 (보석 ${price})`; b.disabled = user.gems < price;
   }
   $("#odds").textContent = Object.entries(D.config.gacha.rates).map(([g, r]) => `${g} ${r}%`).join(" · ");
-  for (const def of D.characters.filter(d => Growth.owned(user, d))) {
-    const c = Growth.char(user, def.id), g = Growth.grown(D, user, def), n = Growth.nextForm(D, user, def.id);
-    const row = document.createElement("div");
-    row.className = "row";
-    const info = document.createElement("span");
-    info.textContent = `[${def.grade}] ${def.name} ${"★".repeat(c.form)} Lv${c.lv}${c.plus ? "+" + c.plus : ""} · 체력 ${g.hp} · 공격 ${g.atk}`;
-    row.append(portrait(g), info);
-    const cost = Growth.levelCost(D, c.lv);
-    el(row, c.lv >= cap ? "레벨 제한" : `레벨업 ${cost}`, () => grow(() => Growth.levelUp(D, user, def.id)))
-      .disabled = c.lv >= cap || user.xp < cost;
-    if (n) el(row, `${n.form}형태 진화 (Lv${n.lv}${n.mats ? ", 재료 " + n.mats : ""})`, () => grow(() => Growth.evolve(D, user, def.id)))
-      .disabled = c.lv < n.lv || user.mats < n.mats;
-    if (c.dup) el(row, `교환 +${D.config.gacha.exchange[def.grade]} 경험치`, () => grow(() => Growth.exchange(D, user, def.id)));
-    if (c.dup) el(row, `+강화 (중복 ${c.dup})`, () => grow(() => Growth.usePlus(D, user, def.id)))
-      .disabled = c.plus >= D.config.growth.maxPlus;
-    $("#grow").append(row);
+
+  const mine = D.characters.filter(d => Growth.owned(user, d));
+  const powers = [["max", "지갑 최대치", "coin"], ["regen", "충전 속도", "boost"]];
+  if (!mine.some(d => d.id === focus) && !powers.some(p => "power:" + p[0] === focus)) focus = mine[0]?.id;
+  const scroll = $("#roster").scrollLeft;
+  const tile = (id, picture, name, level) => {
+    const b = make("button", "unit" + (focus === id ? " on" : ""), picture, make("span", "", name), make("b", "", level));
+    b.onclick = () => { focus = id; menu(); };
+    b.setAttribute("aria-pressed", focus === id);
+    return b;
+  };
+  $("#roster").replaceChildren(
+    ...mine.map(d => { const c = Growth.char(user, d.id), b = tile(d.id, portrait(Growth.grown(D, user, d)), d.name, `Lv${c.lv}${c.plus ? "+" + c.plus : ""}`);
+      b.style.setProperty("--grade", FX.GRADE_COLORS[d.grade]); return b; }),
+    ...powers.map(([key, name, icon]) => tile("power:" + key, Art.img(Art.icon(icon)), name, `${user.power[key]}단계`)));
+  $("#roster").scrollLeft = scroll;
+
+  const hero = $("#hero");
+  const buy = (title, cost, disabled, click, className = "primary") => {
+    const b = make("button", "buy " + className, make("b", "", title), make("span", "", cost));
+    b.disabled = disabled; b.onclick = click;
+    return b;
+  };
+  const power = powers.find(p => "power:" + p[0] === focus);
+  if (power) {
+    const [key, name, icon] = power, p = D.config.power[key], cost = Growth.powerCost(D, user, key), now = user.power[key];
+    hero.replaceChildren(
+      make("div", "stage-box", Art.img(Art.icon(icon), "px portrait")),
+      make("div", "info", make("h2", "", name), make("p", "", `${now} / ${p.levels} 단계`), bar(now, p.levels),
+        make("p", "", `전투 ${name} +${p.add * now}${cost === null ? "" : ` → +${p.add * (now + 1)}`}`)),
+      make("div", "buys", buy("파워업", cost === null ? "최대" : `경험치 ${cost}`, cost === null || user.xp < cost, () => upgrade(() => Growth.powerUp(D, user, key), "POWER UP!"))));
+    return;
   }
+  const def = mine.find(d => d.id === focus);
+  if (!def) return hero.replaceChildren();
+  const c = Growth.char(user, def.id), g = Growth.grown(D, user, def), n = Growth.nextForm(D, user, def.id), cost = Growth.levelCost(D, c.lv);
+  // 다음 레벨 수치: 레벨만 올린 가상의 상태로 계산
+  const next = c.lv < cap ? Growth.grown(D, { ...user, chars: { ...user.chars, [def.id]: { ...c, lv: c.lv + 1 } } }, def) : null;
+  const top = Math.max(...D.characters.map(x => Growth.grown(D, user, x).hp)), topAtk = Math.max(...D.characters.map(x => Growth.grown(D, user, x).atk));
+  const stat = (name, value, max, up) => make("div", "stat", make("span", "", name), bar(value, max), make("b", "", String(value)), make("em", "", up ? `+${up - value}` : ""));
+  const grade = make("span", "grade", def.grade);
+  grade.style.background = FX.GRADE_COLORS[def.grade];
+  hero.replaceChildren(
+    make("div", "stage-box", portrait(g)),
+    make("div", "info", make("h2", "", grade, ` ${def.name}`), make("p", "stars", "★".repeat(c.form) + "☆".repeat(3 - c.form)),
+      make("p", "lv", `Lv ${c.lv}${c.plus ? " +" + c.plus : ""}`), stat("체력", g.hp, top, next?.hp), stat("공격", g.atk, topAtk, next?.atk)),
+    make("div", "buys",
+      buy("레벨 업", c.lv >= cap ? "레벨 제한" : `경험치 ${cost}`, c.lv >= cap || user.xp < cost, () => upgrade(() => Growth.levelUp(D, user, def.id), "LEVEL UP!")),
+      ...(n ? [buy(`${n.form}형태 진화`, `Lv${n.lv}${n.mats ? " · 재료 " + n.mats : ""}`, c.lv < n.lv || user.mats < n.mats, () => upgrade(() => Growth.evolve(D, user, def.id), "진화!"), "evolve")] : []),
+      ...(c.dup ? [buy("+강화", `중복 ${c.dup}`, c.plus >= D.config.growth.maxPlus, () => upgrade(() => Growth.usePlus(D, user, def.id), "+1!"), ""),
+        buy("교환", `경험치 +${D.config.gacha.exchange[def.grade]}`, false, () => upgrade(() => Growth.exchange(D, user, def.id), "경험치!"), "")] : [])));
+  hero.querySelector(".stage-box img").classList.add("portrait");
+}
+function bar(value, max) {
+  const fill = make("i", "");
+  fill.style.width = Math.min(100, value / (max || 1) * 100) + "%";
+  return make("span", "meter", fill);
 }
 
 function gacha(n) {
-  grow(() => {
-    const got = Growth.pull(D, user, n);
-    if (got) {
-      $("#results").replaceChildren(...got.map(r => Object.assign(document.createElement("li"), { textContent: `[${r.def.grade}] ${r.def.name}` })));
-      $("#got").hidden = false;
-    }
-    return !!got;
-  });
+  let got = null;
+  grow(() => !!(got = Growth.pull(D, user, n)));
+  if (!got) return;
+  $("#results").replaceChildren(...got.map((r, i) => {
+    const li = make("li", "", portrait(r.def), make("b", "", r.def.name), make("small", "", r.def.grade));
+    li.style.setProperty("--grade", FX.GRADE_COLORS[r.def.grade]); li.style.animationDelay = i * 90 + "ms";
+    return li;
+  }));
+  $("#got").hidden = false;
+  FX.gacha(got, Object.keys(D.config.gacha.exchange), () => $("#detail").showModal());
 }
 $("#got").onclick = () => $("#detail").showModal();
 $("#pull1").onclick = () => gacha(1);
@@ -146,6 +208,7 @@ function start() {
   paused = false; money = null;
   $("#menu").hidden = true; $("#battle").hidden = false; $("#over").hidden = true;
   $("#stage-name").textContent = B.stage.name;
+  banner("전투 시작!");
   $("#deck").replaceChildren(); $("#actives").replaceChildren();
   $("#skill-icon").src = Art.icon(B.skill.id).toDataURL();
   $("#skill-name").textContent = B.skill.name;
@@ -166,12 +229,18 @@ function start() {
   });
 }
 
+function banner(text) {
+  const b = $("#banner");
+  b.textContent = text;
+  b.animate([{ transform: "translateX(-100%)", opacity: 0 }, { transform: "none", opacity: 1, offset: .25 }, { transform: "none", opacity: 1, offset: .75 }, { transform: "translateX(100%)", opacity: 0 }], 1300);
+}
+
 function overlay(title) {
   const panel = make("div", "panel", make("h2", "", title));
   $("#over").replaceChildren(panel); $("#over").hidden = false;
   if (!B.result) el(panel, "전투 재개", () => { paused = false; $("#over").hidden = true; });
   el(panel, "전투 재시작", start);
-  el(panel, "나가기", () => { B = null; $("#battle").hidden = true; $("#menu").hidden = false; go("stages"); });
+  el(panel, "나가기", () => { B = null; $("#battle").hidden = true; $("#menu").hidden = false; const mode = D.stages.find(s => s.id === pick.stage)?.mode; go("stages"); chapter = mode; menu(); });
 }
 
 const sec = t => Math.ceil(t) + "초";
@@ -217,7 +286,7 @@ function loop(now) {
   if (B) {
     if (!paused && !B.result) {
       const old = new Set(B.fx);
-      B.step(dt);
+      B.step(dt * (D.config.speed || 1));
       for (const x of B.fx) if (!old.has(x)) play(x.sound);
       if (B.result) play(D.config.sounds?.[B.result]);
       let got = "";
@@ -230,15 +299,22 @@ function loop(now) {
         got = `${fresh.length ? " 새 캐릭터: " + fresh.join(", ") + " ·" : ""} 보석 +${r.gems} · 경험치 +${r.xp}${r.mats ? " · 진화 재료 +" + r.mats : ""}`;
         if (account) save(() => account.recordClear(id, progress, delta));
       }
-      if (B.result) overlay(B.result === "win" ? "승리!" + got : "패배…");
+      if (B.result) {
+        overlay(B.result === "win" ? "승리!" + got : "패배…");
+        $("#over .panel").classList.add(B.result);
+        if (B.result === "win") for (let i = 0; i < 6; i++) setTimeout(() => FX.burst(innerWidth * Math.random(), innerHeight * Math.random() * .6, ["#ffd54f", "#ff4081", "#4fc3f7", "#fff"], 28, 160), i * 220);
+      }
     }
-    hud(); View.draw($("canvas"), B, assets);
+    hud(); View.draw($("#field canvas"), B, assets);
   }
+  else if (!$("#menu").hidden && page === "home")
+    FX.home($("#scene"), D.characters.filter(c => Growth.owned(user, c)).slice(0, 6), D.enemies.slice(0, 4), now);
   requestAnimationFrame(loop);
 }
 
 $("#start").onclick = start;
-$("#back").onclick = () => go("home");
+addEventListener("pointerdown", e => { if (e.target.closest?.("#menu button:not(:disabled), #gate button")) FX.burst(e.clientX, e.clientY, ["#ffd54f", "#fff"], 8, 36); });
+$("#back").onclick = back;
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
 document.querySelectorAll("[data-icon]").forEach(n => n.src = Art.icon(n.dataset.icon).toDataURL());
 $("#wallet").onclick = () => !paused && B.upgradeWallet();
@@ -327,7 +403,8 @@ if (PREVIEW) {
   useData(local?.data || GAME_DATA, id => local?.assets[id]).then(() => enter({   // 전부 해금·보유
     clears: Object.fromEntries(D.stages.map(s => [s.id, 1])), chars: Object.fromEntries(D.characters.map(c => [c.id, { own: true }])), xp: 100000, gems: 100000, mats: 100 })).then(() => {
     const stage = new URLSearchParams(location.search).get("stage");
-    if (D.stages.some(s => s.id === stage)) { pick.stage = stage; go("stages"); }
+    const found = D.stages.find(s => s.id === stage);
+    if (found) { go("stages"); chapter = found.mode; pick.stage = stage; menu(); }
   });
 } else if (!FIREBASE_CONFIG) enter({});
 else createAccount(FIREBASE_CONFIG).then(a => { account = a; a.onUser(signedIn); })

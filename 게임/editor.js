@@ -19,6 +19,7 @@ function validate(d) {
     if ("grade" in u && !(u.cost >= 0 && u.cooldown >= 0)) wrong.push("생산 비용·재생산 대기");
     if (wrong.length) bad.push(`${u.name || u.id}: ${wrong.join(", ")} 확인`);
   }
+  if (d.config.speed !== undefined && !(d.config.speed >= 0.5 && d.config.speed <= 3)) bad.push("전투 속도 배수는 0.5~3");
   if (!d.characters.some(c => c.start)) bad.push("처음 보유 캐릭터가 하나 이상 필요");
   if (d.stages.find(s => s.mode === "main") === undefined) bad.push("메인 스토리 스테이지가 하나 이상 필요");
   for (const s of d.stages) {
@@ -202,7 +203,7 @@ if (typeof document !== "undefined") {
     ];
   }
 
-  const LABELS = { field: "전장 길이", playerBase: "아군 기지", hp: "체력", hpPerLevel: "플레이어 레벨당 체력", wallet: "지갑(전투 자원)", start: "시작값", max: "최대치", regen: "초당 충전",
+  const LABELS = { speed: "전투 속도 배수", field: "전장 길이", playerBase: "아군 기지", hp: "체력", hpPerLevel: "플레이어 레벨당 체력", wallet: "지갑(전투 자원)", start: "시작값", max: "최대치", regen: "초당 충전",
     levels: "단계 수", maxPerLevel: "단계당 최대치", regenPerLevel: "단계당 충전", upCost: "강화 비용", upCostPerLevel: "단계당 비용 증가", growth: "성장", maxLevel: "최대 레벨",
     maxPlus: "최대 +레벨", plusRate: "+1당 증가율", cost: "비용", costPerLevel: "레벨당 비용 증가", segments: "성장 구간", upTo: "이 레벨까지", rate: "레벨당 증가율",
     evolution: "진화", forms: "형태", lv: "필요 레벨", mats: "필요 재료", hpMult: "체력 배수", atkMult: "공격 배수", gacha: "가차", rates: "등급별 확률(%)", exchange: "중복 교환 경험치",

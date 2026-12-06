@@ -14,6 +14,7 @@ const GAME_DATA = {
   version: 1,
   config: {
     field: 1000,
+    speed: 1.3,   // 전투 진행 속도 배수
     playerBase: { hp: 2000, hpPerLevel: 200 },          // 플레이어 레벨로만 증가
     wallet: { start: 50, max: 500, regen: 25, levels: 8, maxPerLevel: 250, regenPerLevel: 8, upCost: 120, upCostPerLevel: 120 },
     // 성장·진화 (수치는 임시값)

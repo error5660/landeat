@@ -1,10 +1,10 @@
 // 전투 화면 그리기만 담당. 전투 상태(B)를 읽기만 하고 바꾸지 않음.
 const View = (() => {
   const seen = new Map();          // 유닛 → 지난 프레임 상태 (애니메이션 판단용)
-  let battle = null, parts = [], fxSeen = new Set(), bases = null, lastTime = 0;
+  let battle = null, parts = [], fxSeen = new Set(), bases = null, lastTime = 0, shake = 0;
 
   function reset(B) {
-    battle = B; seen.clear(); fxSeen = new Set(); parts = []; lastTime = 0;
+    battle = B; seen.clear(); fxSeen = new Set(); parts = []; lastTime = 0; shake = 0;
     bases = [B.enemy, B.ally].map(b => ({ b, hp: b.hp, shown: b.hp, shake: 0 }));
   }
 
@@ -22,6 +22,7 @@ const View = (() => {
     if (B !== battle) reset(B);
     // 정수 배율: 낮은 해상도로 그린 뒤 CSS 로 k 배 (기기 픽셀 기준)
     const box = cv.parentElement, dpr = devicePixelRatio || 1;
+    if (!box.clientWidth || !box.clientHeight) return;
     const k = Math.max(1, Math.floor(Math.min(box.clientHeight * dpr / 130, box.clientWidth * dpr / 340)));
     const w = Math.ceil(box.clientWidth * dpr / k), h = Math.ceil(box.clientHeight * dpr / k);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -33,6 +34,8 @@ const View = (() => {
     const ground = h - Math.max(26, Math.round(h * .18)), pad = 34;
     const X = x => Math.round(pad + x / battle.fieldWidth * (w - pad * 2));
     const rect = (x, y, wd, ht, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(wd), Math.round(ht)); };
+    shake = Math.max(0, shake - dt);
+    g.setTransform(1, 0, 0, 1, shake ? (Math.floor(t * 45) % 2 ? 2 : -2) : 0, 0);
     g.drawImage(Art.background(B.stage.bg, w, h, ground), 0, 0);
     const custom = assets[B.stage.image];
     if (custom?.complete && custom.naturalWidth) {   // 지면 위를 비율 유지하며 가득 채움 (아래 정렬)
@@ -62,15 +65,23 @@ const View = (() => {
 
     // 유닛
     const alive = new Set(B.units);
-    for (const [u, s] of seen) if (!alive.has(u)) { seen.delete(u); parts.push({ type: "die", x: s.sx, y: s.sy, img: s.img, size: s.size, dir: u.dir, t: .5, max: .5 }); }
+    for (const [u, s] of seen) if (!alive.has(u)) {
+      if (u.side === "enemy") parts.push({ type: "coin", x: s.sx, y: s.sy - s.size, n: u.def.bounty, t: .8, max: .8 });
+      for (let n = 0; n < 6; n++) parts.push({ type: "bit", x: s.sx, y: s.sy - s.size / 2, vx: (n - 2.5) * 22, color: u.def.color, t: .45, max: .45 });
+      seen.delete(u); parts.push({ type: "die", x: s.sx, y: s.sy, img: s.img, size: s.size, dir: u.dir, t: .5, max: .5 }); }
     B.units.forEach((u, i) => {
       let s = seen.get(u);
       if (!s) seen.set(u, s = { x: u.x, hp: u.hp, cd: u.cd, move: 0, attack: 0, hit: 0, push: 0, i: seen.size });
+      if (!s.born) { s.born = true; if (u.side === "enemy" && (u.def.size || 1) >= 1.5) { shake = .5; parts.push({ type: "warn", t: 1.2, max: 1.2 }); } else parts.push({ type: "puff", x: X(u.x), y: ground - 8, t: .3, max: .3 }); }
       const moved = (u.x - s.x) * u.dir;
       if (moved > 0) s.move = .12;
       if (moved < -5) { s.push = .3; parts.push({ type: "puff", x: X(s.x), y: ground - 8, t: .3, max: .3 }); }
       if (u.cd > s.cd + .05) s.attack = .22;
-      if (u.hp < s.hp) s.hit = .12;
+      if (u.hp < s.hp) {
+        s.hit = .12;
+        if (parts.length < 120) parts.push({ type: "damage", x: X(u.x) + (s.i % 5) * 3 - 6, y: ground - 30, n: Math.round(s.hp - u.hp), t: .55, max: .55 });
+      }
+      if (s.move && !u.st.stop && Math.floor((t + s.i) * 6) !== Math.floor((t - dt + s.i) * 6)) parts.push({ type: "dust", x: X(u.x) - u.dir * 8, y: ground + 3, t: .25, max: .25 });
       s.x = u.x; s.hp = u.hp; s.cd = u.cd;
       for (const key of ["move", "attack", "hit", "push"]) s[key] = Math.max(0, s[key] - dt);
 
@@ -110,6 +121,7 @@ const View = (() => {
 
     // 공격 이펙트: battle.fx 를 처음 본 순간 도트 효과로 바꿈
     for (const f of B.fx) if (!fxSeen.has(f)) {
+      if (f.t > .3) shake = .25;
       if (f.t > .3) parts.push({ type: "wave", from: X(f.from), to: X(f.to), color: f.color, y: ground - 12, t: .45, max: .45 });
       else {
         if (Math.abs(X(f.to) - X(f.from)) > 40) parts.push({ type: "shot", from: X(f.from), to: X(f.to), color: f.color, y: ground - 14, t: .15, max: .15 });
@@ -124,6 +136,11 @@ const View = (() => {
       else if (p.type === "shot") { const x = p.from + (p.to - p.from) * q; rect(x - 3, p.y, 6, 3, p.color); rect(x - 1, p.y + 1, 2, 1, "#fff"); }
       else if (p.type === "puff") for (let n = -1; n <= 1; n++) rect(p.x + n * (3 + q * 8), p.y + 6 - q * 5 + n, 4 - q * 2, 4 - q * 2, "#ffffffcc");
       else if (p.type === "wave") { const x = p.from + (p.to - p.from) * q; rect(x - 2, p.y - 12, 4, 24, p.color); rect(x - 8 * Math.sign(p.to - p.from), p.y - 8, 2, 16, "#ffffffaa"); rect(Math.min(p.from, x), p.y + 12, Math.abs(x - p.from), 2, p.color); }
+      else if (p.type === "damage") number(g, p.n, p.x, p.y - q * 14);
+      else if (p.type === "coin") { g.drawImage(Art.icon("coin"), p.x - 14, p.y - q * 18 - 2); number(g, p.n, p.x + 4, p.y - q * 18); }
+      else if (p.type === "bit") rect(p.x + p.vx * q, p.y - 34 * q + 60 * q * q, 3, 3, p.color);
+      else if (p.type === "dust") rect(p.x - 1, p.y - q * 4, 3 - q * 2, 3 - q * 2, "#ffffff99");
+      else if (p.type === "warn") { if (Math.floor(p.t * 8) % 2) { rect(0, 0, w, 3, "#ff1744"); rect(0, h - 3, w, 3, "#ff1744"); g.drawImage(Art.icon("disable"), w / 2 - 15, ground - 90, 30, 30); } }
       else {  // 사망: 위로 떠오르며 사라짐
         g.globalAlpha = p.t / p.max;
         g.drawImage(p.img, p.x - p.size / 2, p.y - p.size - q * 14, p.size, p.size);

@@ -26,6 +26,7 @@
   </header>
   <main>
     <section id="page-home">
+      <div id="hero-scene"><canvas id="scene" class="px"></canvas><strong id="logo">땅따먹기</strong></div>
       <nav id="tiles">
         <button data-go="stages" class="big"><img class="px" data-icon="skill" alt="">전투</button>
         <button data-go="deck"><img class="px" data-icon="people" alt="">편성</button>
@@ -35,28 +36,33 @@
       <p class="row center"><span id="who"></span><button id="logout" hidden>로그아웃</button><span id="saved" role="status"></span></p>
     </section>
     <section id="page-stages" hidden>
+      <div id="chapters"></div>
+      <div id="stage-view">
       <div class="grid wide" id="stages"></div><p id="desc"></p>
       <p class="row center"><button data-go="deck">편성 바꾸기</button><button id="start" class="primary">전투 시작</button></p>
+      </div>
     </section>
     <section id="page-deck" hidden>
       <h2>출전 덱 <span id="count"></span></h2><div class="grid" id="chars"></div>
       <h2>기지 기술</h2><div class="grid" id="skills"></div>
     </section>
     <section id="page-gacha" hidden>
+      <div id="machine" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="row center"><button id="pull1" class="primary"></button><button id="pull10" class="primary"></button></div>
       <p id="odds" class="center"></p><p class="center"><button id="got" hidden>뽑은 캐릭터 상세 보기</button></p>
       <dialog id="detail" aria-label="뽑은 캐릭터"><ul id="results"></ul><form method="dialog"><button>닫기</button></form></dialog>
     </section>
     <section id="page-grow" hidden>
-      <p id="level"></p>
-      <div class="row" id="power"></div>
-      <div id="grow"></div>
+      <div id="level" class="row"></div>
+      <div id="hero"></div>
+      <div id="roster"></div>
     </section>
   </main>
 </div>
 <div id="battle" hidden>
   <div id="field">
     <canvas></canvas>
+    <div id="banner" aria-live="polite"></div>
     <div id="top">
       <div class="chip money"><img class="px" data-icon="coin" alt="자원"><b id="money"></b><small id="money-max"></small></div>
       <div class="chip"><img class="px" data-icon="people" alt="출격"><span id="units"></span></div>
@@ -79,6 +85,7 @@
 <script src="account.js"></script>
 <script src="art.js"></script>
 <script src="view.js"></script>
+<script src="fx.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
