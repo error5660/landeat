@@ -36,29 +36,53 @@ const el = (parent, text, onclick) => {
   parent.append(b);
   return b;
 };
+const make = (tag, className, ...children) => { const n = document.createElement(tag); n.className = className; n.append(...children); return n; };
+const portrait = def => assets[def.image]?.src ? Object.assign(new Image(), { src: assets[def.image].src, className: "px", alt: "" }) : Art.img(Art.sprite(def.sprite, def.color));
+
+// 화면 전환: home | stages | deck | gacha | grow
+const TITLES = { home: "땅따먹기", stages: "전투", deck: "편성", gacha: "가차", grow: "성장" };
+let page = "home";
+function go(name) {
+  page = name;
+  for (const key in TITLES) $("#page-" + key).hidden = key !== name;
+  $("#title").textContent = TITLES[name];
+  $("#back").hidden = name === "home";
+  menu();
+}
 
 function menu() {
-  const fill = (sel, list, label, isOn, click) => {
+  const fill = (sel, list, render, isOn, click) => {
     $(sel).replaceChildren();
     list.forEach(x => {
-      const b = el($(sel), label(x), () => { click(x); menu(); });
-      b.className = isOn(x) ? "on" : ""; b.setAttribute("aria-pressed", isOn(x));
+      const b = el($(sel), "", () => { click(x); menu(); });
+      b.append(...render(x));
+      b.className = "card" + (isOn(x) ? " on" : ""); b.setAttribute("aria-pressed", isOn(x));
     });
   };
   const open = s => isOpen(D.stages, s, user.clears);
-  fill("#stages", D.stages, s => (user.clears[s.id] ? "✔ " : open(s) ? "" : "🔒 ") + s.name + (s.difficulty ? " " + "★".repeat(Math.max(0, Math.min(5, s.difficulty))) : ""), s => pick.stage === s.id, s => pick.stage = s.id);
-  [...$("#stages").children].forEach((b, i) => b.disabled = !open(D.stages[i]));
+  fill("#stages", D.stages, s => [make("span", "thumb"), make("b", "", (user.clears[s.id] ? "✔ " : open(s) ? "" : "🔒 ") + s.name),
+    make("small", "", s.difficulty ? "★".repeat(Math.max(0, Math.min(5, s.difficulty))) : "")], s => pick.stage === s.id, s => pick.stage = s.id);
+  [...$("#stages").children].forEach((b, i) => {
+    b.disabled = !open(D.stages[i]);
+    b.firstChild.style.backgroundImage = `url(${Art.background(D.stages[i].bg, 160, 90, 72).toDataURL()})`;
+  });
   $("#desc").textContent = D.stages.find(s => s.id === pick.stage).desc || "";
   const mine = D.characters.filter(c => Growth.owned(user, c));
   pick.deck = pick.deck.filter(id => mine.some(c => c.id === id));
-  fill("#chars", mine, c => `${c.name} · ${c.role} · ${c.cost}`, c => pick.deck.includes(c.id), c => {
+  fill("#chars", mine, c => [portrait(c), make("b", "", c.name), make("small", "", `${c.role} · ${c.cost}`)], c => pick.deck.includes(c.id), c => {
     const i = pick.deck.indexOf(c.id);
     if (i >= 0) pick.deck.splice(i, 1); else if (pick.deck.length < 8) pick.deck.push(c.id);
+    saveDeck();
   });
-  fill("#skills", D.baseSkills, s => `${s.name} (${s.uses}회)`, s => pick.skill === s.id, s => pick.skill = s.id);
+  fill("#skills", D.baseSkills, s => [Art.img(Art.icon(s.id)), make("b", "", s.name), make("small", "", `${s.uses}회`)], s => pick.skill === s.id, s => { pick.skill = s.id; saveDeck(); });
   growthMenu();
+  $("#res").textContent = `Lv${Growth.playerLevel(D, user)} · 보석 ${user.gems} · 경험치 ${user.xp} · 재료 ${user.mats}`;
   $("#count").textContent = `${pick.deck.length}/8`;
   $("#start").disabled = !pick.deck.length;
+}
+function saveDeck() {
+  const deck = [...pick.deck], skill = pick.skill;
+  if (account) save(() => account.saveSettings(deck, skill));
 }
 
 function grow(change) {
@@ -70,7 +94,7 @@ function grow(change) {
 
 function growthMenu() {
   const pl = Growth.playerLevel(D, user), cap = Growth.levelCap(D, user);
-  $("#res").textContent = `플레이어 Lv${pl} (${user.playerXp % D.config.player.xpPerLevel}/${D.config.player.xpPerLevel}) · 캐릭터 레벨 제한 ${cap} · 경험치 ${user.xp} · 보석 ${user.gems} · 진화 재료 ${user.mats}`;
+  $("#level").textContent = `플레이어 Lv${pl} (${user.playerXp % D.config.player.xpPerLevel}/${D.config.player.xpPerLevel}) · 캐릭터 레벨 제한 ${cap}`;
   $("#power").replaceChildren();
   for (const [key, name] of [["max", "지갑 최대치"], ["regen", "충전 속도"]]) {
     const cost = Growth.powerCost(D, user, key);
@@ -89,7 +113,7 @@ function growthMenu() {
     row.className = "row";
     const info = document.createElement("span");
     info.textContent = `[${def.grade}] ${def.name} ${"★".repeat(c.form)} Lv${c.lv}${c.plus ? "+" + c.plus : ""} · 체력 ${g.hp} · 공격 ${g.atk}`;
-    row.append(info);
+    row.append(portrait(g), info);
     const cost = Growth.levelCost(D, c.lv);
     el(row, c.lv >= cap ? "레벨 제한" : `레벨업 ${cost}`, () => grow(() => Growth.levelUp(D, user, def.id)))
       .disabled = c.lv >= cap || user.xp < cost;
@@ -117,83 +141,74 @@ $("#pull1").onclick = () => gacha(1);
 $("#pull10").onclick = () => gacha(10);
 
 function start() {
-  if (account) save(() => account.saveSettings([...pick.deck], pick.skill));
+  saveDeck();
   B = createBattle(Growth.battleData(D, user), pick.stage, pick.deck, pick.skill, Growth.playerLevel(D, user));
-  paused = false;
+  paused = false; money = null;
   $("#menu").hidden = true; $("#battle").hidden = false; $("#over").hidden = true;
+  $("#stage-name").textContent = B.stage.name;
   $("#deck").replaceChildren(); $("#actives").replaceChildren();
-  buttons = B.deck.map((s, i) => {
+  $("#skill-icon").src = Art.icon(B.skill.id).toDataURL();
+  $("#skill-name").textContent = B.skill.name;
+  buttons = Array.from({ length: 8 }, (_, i) => {
+    const s = B.deck[i];
+    if (!s) { $("#deck").append(make("div", "slot empty")); return null; }
     const spawn = el($("#deck"), "", () => !paused && B.spawn(i));
-    spawn.style.borderBottomColor = s.def.color;
-    const active = s.def.active && el($("#actives"), "", () => !paused && B.useActive(i));
-    return { spawn, active };
+    spawn.className = "slot";
+    const cool = make("span", "cool"), wait = make("span", "wait");
+    spawn.append(portrait(s.def), make("span", "name", s.def.name), make("span", "cost", Art.img(Art.icon("coin")), String(s.def.cost)), cool, wait);
+    let active = null;
+    if (s.def.active) {
+      active = el($("#actives"), "", () => !paused && B.useActive(i));
+      active.className = "active";
+      active.append(portrait(s.def), make("span", "", s.def.active.name), make("span", "wait"));
+    }
+    return { spawn, cool, wait, active };
   });
 }
 
 function overlay(title) {
-  const o = $("#over");
-  o.replaceChildren(title); o.hidden = false;
-  if (!B.result) el(o, "계속하기", () => { paused = false; o.hidden = true; });
-  el(o, "다시 시작", start);
-  el(o, "메뉴로", () => { B = null; $("#battle").hidden = true; $("#menu").hidden = false; menu(); });
+  const panel = make("div", "panel", make("h2", "", title));
+  $("#over").replaceChildren(panel); $("#over").hidden = false;
+  if (!B.result) el(panel, "전투 재개", () => { paused = false; $("#over").hidden = true; });
+  el(panel, "전투 재시작", start);
+  el(panel, "나가기", () => { B = null; $("#battle").hidden = true; $("#menu").hidden = false; go("stages"); });
 }
 
 const sec = t => Math.ceil(t) + "초";
-const MEZ = { stop: "정", slow: "느", weaken: "약", disable: "불" };
+const clock = t => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+let money = null;
+// 값이 바뀔 때만 DOM 갱신
+const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 function hud() {
   const alive = B.units.filter(u => u.side === "ally");
-  $("#info").textContent = `자원 ${Math.floor(B.money)}/${B.walletMax()} · 출격 ${alive.length}/${B.stage.limit} · ${B.stage.name} · ${Math.floor(B.time)}초`;
+  const now = Math.floor(B.money);
+  set($("#money"), String(now)); set($("#money-max"), `/${B.walletMax()}`);
+  // 한 번에 크게 늘어난 경우(처치 보상)만 튐
+  if (money !== null && now - money >= 10) $("#money").animate([{ transform: "scale(1.35)", color: "#fff59d" }, { transform: "scale(1)" }], 250);
+  money = now;
+  set($("#units"), `${alive.length}/${B.stage.limit}`);
+  set($("#time"), clock(B.time));
   const up = B.upCost();
-  $("#wallet").textContent = up === null ? `지갑 Lv${B.walletLv} 최대` : `지갑 Lv${B.walletLv}▲ ${up}`;
+  set($("#wallet-level"), `지갑 Lv${B.walletLv}`);
+  set($("#wallet-cost"), up === null ? "최대" : `▲ ${up}`);
   $("#wallet").disabled = up === null || B.money < up;
-  $("#skill").textContent = `${B.skill.name} ${B.skillUses}회` + (B.skillCd ? ` (${sec(B.skillCd)})` : "");
+  set($("#skill-uses"), `${B.skillUses}회`);
+  set($("#skill-wait"), B.skillCd ? sec(B.skillCd) : "");
   $("#skill").disabled = !B.skillUses || B.skillCd > 0;
   B.deck.forEach((s, i) => {
-    const { spawn, active } = buttons[i];
-    spawn.textContent = `${s.def.name} ${s.cd ? sec(s.cd) : s.def.cost}`;
-    spawn.disabled = !!B.spawnBlock(i);
+    const { spawn, cool, wait, active } = buttons[i], block = B.spawnBlock(i);
+    spawn.disabled = !!block;
+    spawn.dataset.state = block || "ready";
+    cool.style.height = s.cd ? `${s.cd / s.def.cooldown * 100}%` : "0";
+    set(wait, s.cd ? sec(s.cd) : block === "limit" ? "가득" : "");
     if (active) {
-      active.textContent = `★${s.def.active.name}` + (s.activeCd ? ` ${sec(s.activeCd)}` : "");
-      active.disabled = s.activeCd > 0 || !alive.some(u => u.def === s.def);
+      const out = alive.some(u => u.def === s.def);
+      active.hidden = !out && !s.activeCd;
+      active.disabled = s.activeCd > 0 || !out;
+      set(active.lastChild, s.activeCd ? sec(s.activeCd) : "");
     }
   });
-}
-
-function draw() {
-  const cv = $("canvas"), g = cv.getContext("2d"), r = devicePixelRatio || 1;
-  const w = cv.clientWidth, h = cv.clientHeight;
-  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
-  g.setTransform(r, 0, 0, r, 0, 0);
-  const ground = h * .82, pad = 50, X = x => pad + x / D.config.field * (w - pad * 2);
-  const k = Math.max(.7, Math.min(1.4, h / 260));
-  const rect = (x, y, wd, ht, c) => { g.fillStyle = c; g.fillRect(x, y, wd, ht); };
-  const text = (t, x, y, c = "#fff") => { g.fillStyle = c; g.fillText(t, x, y); };
-  g.font = `${11 * k}px system-ui`; g.textAlign = "center";
-  rect(0, 0, w, ground, "#9fd3f0"); rect(0, ground, w, h - ground, "#7a9a4a");
-  for (const [base, color, name] of [[B.enemy, "#8d3b3b", "적 기지"], [B.ally, "#3b5c8d", "아군 기지"]]) {
-    const x = X(base.x), bh = h * .45;
-    rect(x - 28, ground - bh, 56, bh, color);
-    for (let i = 0; i < 3; i++) rect(x - 28 + i * 22, ground - bh - 10, 12, 10, color);
-    text(name, x, ground - bh / 2);
-    text(`${Math.max(0, Math.ceil(base.hp))}`, x, ground - bh - 16, "#000");
-  }
-  B.units.forEach((u, i) => {
-    const s = 22 * k * (u.def.size || 1), x = X(u.x), y = ground - s - (i % 4) * 5;
-    const img = assets[u.def.image];
-    if (img?.complete && img.naturalWidth) g.drawImage(img, x - s / 2, y, s, s);
-    else {
-    rect(x - s / 2, y, s, s, u.def.color);
-    rect(x + u.dir * s * .15 - 4, y + s * .25, 3, 5, "#000"); rect(x + u.dir * s * .15 + 3, y + s * .25, 3, 5, "#000");
-    }
-    if (u.def.form > 1) { rect(x - s / 2, y - 3, s, 3, u.def.form > 2 ? "#ffd600" : "#eceff1"); text("★".repeat(u.def.form), x, y + s - 2, "#fff"); }
-    rect(x - s / 2, y - 5, s, 3, "#0006"); rect(x - s / 2, y - 5, s * Math.max(0, u.hp / u.max), 3, u.side === "ally" ? "#2979ff" : "#e53935");
-    const st = Object.keys(u.st).map(t => MEZ[t]).join("");
-    if (st) text(st, x, y - 8, "#4a148c");
-    if (u.side === "ally") text(u.def.name.slice(0, 3), x, ground + 14 + (i % 3) * 12 * k);
-  });
-  g.lineWidth = 3;
-  for (const f of B.fx) { g.strokeStyle = f.color; g.beginPath(); g.moveTo(X(f.from), ground - 14); g.lineTo(X(f.to), ground - 14); g.stroke(); }
 }
 
 function loop(now) {
@@ -217,12 +232,15 @@ function loop(now) {
       }
       if (B.result) overlay(B.result === "win" ? "승리!" + got : "패배…");
     }
-    hud(); draw();
+    hud(); View.draw($("canvas"), B, assets);
   }
   requestAnimationFrame(loop);
 }
 
 $("#start").onclick = start;
+$("#back").onclick = () => go("home");
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
+document.querySelectorAll("[data-icon]").forEach(n => n.src = Art.icon(n.dataset.icon).toDataURL());
 $("#wallet").onclick = () => !paused && B.upgradeWallet();
 $("#skill").onclick = () => !paused && B.useSkill();
 $("#pause").onclick = () => { if (!B.result) { paused = true; overlay("일시정지"); } };
@@ -266,7 +284,7 @@ function enter(data) {
   $("#got").hidden = true;
   synced = Growth.state(user);
   $("#gate").hidden = true; $("#menu").hidden = false;
-  menu();
+  go("home");
 }
 async function signedIn(u) {
   pending.length = 0; $("#saved").textContent = "";

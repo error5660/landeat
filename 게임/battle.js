@@ -4,7 +4,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
   const skill = data.baseSkills.find(s => s.id === skillId);
   const baseHp = (stage.allyHp || 0) + C.playerBase.hp + C.playerBase.hpPerLevel * (playerLevel - 1);
   const B = {
-    stage, skill, time: 0, result: null, units: [], fx: [],
+    stage, skill, fieldWidth: C.field, time: 0, result: null, units: [], fx: [],
     ally:  { x: C.field, hp: baseHp, max: baseHp },
     enemy: { x: 0, hp: stage.baseHp, max: stage.baseHp },
     money: C.wallet.start, walletLv: 1,

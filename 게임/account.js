@@ -52,5 +52,10 @@ async function createAccount(config) {
   };
 }
 // 게시본·초안에 없는 설정값은 코드의 기본값으로 채움
-function withDefaults(base, data) { return { ...base, ...data, config: { ...base.config, ...data.config } }; }
+function withDefaults(base, data) {
+  // 그림 키가 생기기 전에 게시한 데이터는 같은 id 의 기본 그림을 사용
+  const art = (key, list) => list.map(x => ({ [key]: base.characters.concat(base.enemies, base.stages).find(y => y.id === x.id)?.[key], ...x }));
+  const out = { ...base, ...data, config: { ...base.config, ...data.config } };
+  return { ...out, characters: art("sprite", out.characters), enemies: art("sprite", out.enemies), stages: art("bg", out.stages) };
+}
 if (typeof module !== "undefined") module.exports = { isOpen, NICK_RE };

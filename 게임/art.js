@@ -1,0 +1,182 @@
+// 도트 그림 전부 코드로 생성 (외부 이미지 없음). 데이터의 sprite(캐릭터·적), bg(스테이지) 키로 고름.
+// 편집기에서 그림을 올리면 그 그림이 우선. 새 키를 추가하려면 SPRITES / BACKGROUNDS 에 한 항목.
+const Art = (() => {
+  const OUT = "#1b1426";
+  const cache = {};
+  function canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+
+  // 도형: [x,y,w,h,색]. 얼굴 방향은 오른쪽(+x) 기준. "m"=몸 색(데이터의 color)
+  const eyes = (x, y, gap = 4) => [[x, y, 1, 2, OUT], [x + gap, y, 1, 2, OUT]];
+  const legs = (x1, x2, y, c = OUT) => [[x1, y, 2, 3, c], [x2, y, 2, 3, c]];
+  const SPRITES = {
+    // ---- 아군 ----
+    scholar: { name: "학사모", p: [...legs(8, 13, 20), [6, 11, 11, 9, "m"], [11, 11, 1, 9, "#fff"], [7, 4, 9, 7, "#f2c9a0"], [5, 2, 13, 2, "#23202e"], [8, 0, 7, 2, "#23202e"], [17, 3, 1, 5, "#ffd54f"],
+      [9, 6, 3, 3, "#fff"], [13, 6, 3, 3, "#fff"], ...eyes(10, 7), [17, 13, 4, 6, "#c62828"], [18, 14, 2, 1, "#fff"]] },
+    hedgehog: { name: "고슴도치", p: [[4, 8, 12, 10, "#6d4c41"], [3, 10, 2, 7, "#6d4c41"], [5, 6, 2, 2, "#6d4c41"], [9, 5, 2, 3, "#6d4c41"], [13, 6, 2, 2, "#6d4c41"], [2, 8, 2, 2, "#6d4c41"],
+      [12, 11, 7, 7, "m"], [18, 14, 3, 3, "m"], [20, 14, 2, 2, OUT], ...eyes(14, 12, 3), ...legs(6, 14, 18, "#4e342e")] },
+    shield: { name: "방패병", p: [...legs(7, 12, 19), [5, 7, 11, 12, "m"], [6, 2, 9, 6, "#b0bec5"], [8, 0, 5, 2, "#ef5350"], [8, 5, 7, 2, OUT], [9, 5, 1, 1, "#ffeb3b"], [13, 5, 1, 1, "#ffeb3b"],
+      [14, 6, 6, 14, "#90a4ae"], [15, 7, 4, 12, "#cfd8dc"], [16, 11, 2, 4, "m"]] },
+    clock: { name: "백발 박사", p: [...legs(8, 13, 20), [7, 12, 9, 8, "#eceff1"], [11, 12, 1, 8, "m"], [7, 5, 9, 7, "#f2c9a0"], [4, 2, 5, 6, "#fafafa"], [6, 0, 11, 5, "#fafafa"], [15, 3, 4, 5, "#fafafa"],
+      ...eyes(10, 7), [10, 10, 6, 2, "#cfd8dc"], [17, 12, 5, 5, "m"], [18, 13, 3, 3, "#fff"], [19, 13, 1, 2, OUT]] },
+    blade: { name: "돌격병", p: [...legs(6, 13, 19), [7, 10, 9, 9, "m"], [8, 3, 8, 7, "#f2c9a0"], [7, 1, 9, 3, "#4e342e"], [3, 4, 5, 3, "#ffeb3b"], [1, 6, 4, 2, "#ffeb3b"], ...eyes(11, 5, 3),
+      [15, 12, 3, 3, "#f2c9a0"], [18, 4, 2, 11, "#eceff1"], [16, 14, 6, 2, "#8d6e63"]] },
+    pot: { name: "김치 항아리", p: [...legs(7, 14, 20), [5, 7, 13, 13, "#8d5524"], [4, 10, 15, 7, "#8d5524"], [6, 5, 11, 2, "#5d3a1a"], [7, 3, 9, 2, "m"], [9, 1, 3, 2, "#66bb6a"], [13, 2, 3, 2, "#66bb6a"],
+      ...eyes(11, 12, 4), [11, 16, 5, 1, OUT], [6, 9, 2, 5, "#b5793f"]] },
+    dino: { name: "큰 야수", p: [...legs(7, 15, 21, "#2e7d32"), [5, 11, 13, 10, "m"], [1, 14, 5, 4, "m"], [0, 12, 2, 3, "m"], [12, 3, 10, 9, "m"], [20, 9, 3, 3, "m"], [15, 10, 7, 1, "#fff"], ...eyes(15, 5, 4),
+      [6, 9, 2, 2, "#fdd835"], [9, 8, 2, 3, "#fdd835"], [16, 14, 4, 3, "m"], [8, 15, 8, 5, "#c5e1a5"]] },
+    striker: { name: "축구 선수", p: [[7, 18, 3, 5, "#f2c9a0"], [13, 17, 3, 4, "#f2c9a0"], [6, 22, 4, 2, OUT], [14, 20, 4, 2, OUT], [7, 15, 10, 3, "#fff"], [7, 9, 10, 6, "m"], [11, 10, 2, 4, "#fff"],
+      [8, 2, 9, 7, "#f2c9a0"], [7, 0, 10, 3, "#23202e"], ...eyes(12, 4, 3), [18, 18, 5, 5, "#fff"], [20, 20, 2, 2, OUT]] },
+    speaker: { name: "확성기", p: [...legs(8, 13, 20), [6, 9, 11, 11, "m"], [8, 3, 8, 6, "#fff8e1"], [7, 1, 2, 3, "m"], [15, 1, 2, 3, "m"], ...eyes(10, 5), [15, 11, 3, 5, "#607d8b"], [18, 9, 3, 9, "#90a4ae"],
+      [21, 8, 2, 11, "#cfd8dc"], [8, 15, 5, 2, OUT]] },
+    buddy: { name: "친구", p: [...legs(8, 13, 20), [6, 9, 11, 11, "m"], [7, 2, 10, 8, "#f2c9a0"], [6, 0, 11, 3, "#3e2723"], ...eyes(11, 4, 4), [12, 8, 4, 1, OUT], [17, 11, 4, 3, "#f2c9a0"], [4, 11, 2, 6, "#f2c9a0"]] },
+    // ---- 적 ----
+    slime: { name: "말랑이", p: [[4, 14, 15, 9, "m"], [6, 11, 11, 3, "m"], [9, 9, 5, 2, "m"], [6, 13, 3, 2, "#ffffffaa"], ...eyes(12, 15, 4), [12, 19, 4, 1, OUT]] },
+    rat: { name: "들쥐", p: [[0, 15, 6, 1, "#f48fb1"], [4, 13, 11, 8, "m"], [13, 11, 7, 8, "m"], [19, 15, 4, 3, "m"], [22, 15, 1, 2, "#f48fb1"], [12, 7, 4, 4, "#f48fb1"], ...eyes(15, 13, 3), ...legs(6, 13, 21)] },
+    crow: { name: "까마귀", p: [[6, 9, 10, 9, "m"], [2, 12, 5, 4, "m"], [4, 6, 9, 5, "#546e7a"], [12, 4, 8, 8, "m"], [19, 8, 4, 3, "#ffb300"], [15, 6, 2, 2, "#fff"], [16, 6, 1, 1, "#d50000"], [9, 18, 1, 5, "#ffb300"], [13, 18, 1, 5, "#ffb300"]] },
+    boar: { name: "멧돼지", p: [[2, 10, 15, 10, "m"], [4, 7, 8, 3, "#4e342e"], [13, 11, 8, 8, "m"], [20, 14, 3, 5, "#bcaaa4"], [19, 18, 2, 3, "#fff"], [14, 8, 3, 3, "m"], ...eyes(16, 13, 3), ...legs(4, 12, 20, "#3e2723")] },
+    toad: { name: "두꺼비", p: [[3, 14, 17, 8, "m"], [6, 11, 12, 3, "m"], [7, 7, 5, 5, "m"], [14, 7, 5, 5, "m"], [9, 8, 2, 2, OUT], [16, 8, 2, 2, OUT], [9, 18, 11, 1, OUT], [5, 16, 2, 2, "#ab47bc"], [9, 13, 2, 2, "#ab47bc"], ...legs(3, 18, 21, "#33691e")] },
+    golem: { name: "돌덩이", p: [...legs(6, 15, 20, "#455a64"), [5, 6, 14, 14, "m"], [8, 2, 9, 6, "m"], [1, 8, 4, 10, "#78909c"], [19, 8, 4, 10, "#78909c"], [11, 4, 2, 2, "#ffeb3b"], [15, 4, 2, 2, "#ffeb3b"], [8, 11, 4, 1, OUT], [11, 12, 1, 4, OUT], [7, 7, 3, 2, "#b0bec5"]] },
+    ghost: { name: "유령", p: [[6, 5, 12, 14, "m"], [8, 3, 8, 2, "m"], [6, 19, 3, 3, "m"], [11, 19, 3, 3, "m"], [16, 19, 2, 2, "m"], [3, 12, 3, 3, "m"], [18, 11, 4, 3, "m"], [11, 8, 2, 4, OUT], [15, 8, 2, 4, OUT], [12, 14, 4, 3, OUT]] },
+    witch: { name: "마녀", p: [[7, 12, 10, 10, "m"], [5, 19, 14, 3, "m"], [9, 7, 8, 6, "#c5e1a5"], [5, 6, 15, 2, "#311b92"], [8, 3, 9, 3, "#311b92"], [8, 0, 4, 3, "#311b92"], ...eyes(12, 9, 3), [20, 6, 1, 17, "#8d6e63"], [19, 4, 3, 3, "#ffeb3b"]] },
+    jammer: { name: "방해꾼", p: [...legs(8, 13, 20), [6, 11, 11, 9, "m"], [7, 3, 10, 8, "#546e7a"], [8, 0, 1, 3, OUT], [7, 0, 3, 1, "#ff1744"], [10, 5, 7, 3, "#ff1744"], [17, 12, 5, 5, "#fff"], [18, 13, 3, 1, "#d50000"], [19, 12, 1, 5, "#d50000"]] },
+    king: { name: "대왕", p: [...legs(6, 15, 20), [2, 10, 5, 11, "#4a148c"], [5, 9, 14, 11, "m"], [7, 2, 11, 8, "#f2c9a0"], [7, 0, 2, 3, "#ffd600"], [11, 0, 3, 3, "#ffd600"], [16, 0, 2, 3, "#ffd600"], [7, 2, 11, 2, "#ffd600"],
+      [11, 5, 2, 2, OUT], [15, 5, 2, 2, OUT], [10, 8, 8, 3, "#6d4c41"], [11, 12, 2, 8, "#ffd600"], [19, 7, 3, 12, "#90a4ae"], [18, 5, 5, 5, "#607d8b"]] },
+  };
+
+  // 24x24 도트 + 1px 외곽선
+  function sprite(key, color) {
+    const k = key + color;
+    if (cache[k]) return cache[k];
+    const def = SPRITES[key] || SPRITES.buddy;
+    const c = canvas(26, 26), g = c.getContext("2d");
+    for (const [x, y, w, h, col] of def.p) { g.fillStyle = col === "m" ? color : col; g.fillRect(x + 1, y + 1, w, h); }
+    const img = g.getImageData(0, 0, 26, 26), a = img.data.slice();
+    const solid = (x, y) => x >= 0 && x < 26 && y >= 0 && y < 26 && a[(y * 26 + x) * 4 + 3] > 0;
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 26; x++)
+      if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) img.data.set([27, 20, 38, 255], (y * 26 + x) * 4);
+    g.putImageData(img, 0, 0);
+    return cache[k] = c;
+  }
+  // 피격 반짝임·정지 표현용 단색 실루엣
+  function tint(src, color) {
+    const c = canvas(src.width, src.height), g = c.getContext("2d");
+    g.drawImage(src, 0, 0);
+    g.globalCompositeOperation = "source-atop"; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
+  // ---- 배경 ----
+  const BACKGROUNDS = {
+    yard:   { name: "앞마당", sky: ["#8fd3ff", "#b6e3ff", "#dff4ff"], far: "#8cc084", mid: "fence", ground: "#6ab04c", edge: "#8bd05f", dirt: "#8d6e4a" },
+    alley:  { name: "뒷골목", sky: ["#f6a77a", "#f9c08d", "#fddcae"], far: "#8a6f8f", mid: "city", ground: "#8d8d99", edge: "#b0b0bd", dirt: "#55525f" },
+    swamp:  { name: "늪지대", sky: ["#4d6660", "#5f7a70", "#7b9684"], far: "#34483f", mid: "reeds", ground: "#4b6b3c", edge: "#6d8f4a", dirt: "#3a3a2a", pool: "#35524f" },
+    house:  { name: "폐가",   sky: ["#2b2745", "#3d355c", "#574a75"], far: "#241f38", mid: "ruins", ground: "#5f564f", edge: "#7c7168", dirt: "#38302c", moon: "#e8e6c8" },
+    castle: { name: "대왕의 성", sky: ["#7a2f45", "#a8474c", "#d9795a"], far: "#4a2438", mid: "castle", ground: "#77717f", edge: "#9a93a3", dirt: "#3f3a49" },
+    cave:   { name: "진화의 동굴", sky: ["#1d1830", "#282040", "#342a52"], far: "#171226", mid: "crystal", ground: "#4d4466", edge: "#6d6190", dirt: "#2a2340" },
+  };
+  // 고정된 모양이 나오도록 위치로 계산하는 가짜 난수
+  const noise = n => { const x = Math.sin(n * 127.1) * 43758.5; return x - Math.floor(x); };
+  function background(key, w, h, ground) {
+    const k = `bg${key},${w},${h}`;
+    if (cache[k]) return cache[k];
+    const b = BACKGROUNDS[key] || BACKGROUNDS.yard;
+    const c = canvas(w, h), g = c.getContext("2d");
+    const r = (x, y, wd, ht, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(wd), Math.round(ht)); };
+    b.sky.forEach((col, i) => r(0, i * ground / 3, w, ground / 3 + 1, col));
+    if (b.moon) { r(w * .68, 14, 12, 16, b.moon); r(w * .68 - 2, 16, 16, 12, b.moon); }
+    if (b.mid === "fence" || b.mid === "city") for (let i = 0; i < w / 90 + 1; i++) { const x = i * 90 + noise(i) * 40, y = 10 + noise(i + 9) * 25; r(x, y, 28, 6, "#ffffffbb"); r(x + 6, y - 4, 14, 4, "#ffffffbb"); }
+    // 원경: 계단형 언덕
+    for (let x = 0; x < w; x += 4) { const y = ground - 38 - Math.sin(x / 47) * 10 - Math.sin(x / 19) * 5; r(x, Math.round(y / 2) * 2, 4, ground - y + 2, b.far); }
+    // 중경 장식
+    for (let i = 0, x = 4; x < w; i++) {
+      const n = noise(i + 1);
+      if (b.mid === "fence") {
+        if (i % 3 === 0) { r(x + 8, ground - 30, 5, 30, "#7a5230"); r(x, ground - 48, 21, 20, "#4f9a46"); r(x + 4, ground - 54, 13, 6, "#4f9a46"); r(x + 3, ground - 44, 6, 5, "#6fbb58"); }
+        for (let j = 0; j < 4; j++) { r(x + 24 + j * 8, ground - 14, 4, 14, "#d9b382"); r(x + 25 + j * 8, ground - 16, 2, 2, "#d9b382"); }
+        r(x + 22, ground - 10, 34, 2, "#b98d5c"); x += 60;
+      } else if (b.mid === "city" || b.mid === "ruins") {
+        const ht = 34 + n * 34, bw = 28 + noise(i + 5) * 18, col = b.mid === "city" ? ["#6d5a78", "#7d6270", "#5c5470"][i % 3] : "#3f3750";
+        r(x, ground - ht, bw, ht, col); r(x - 2, ground - ht, bw + 4, 3, "#2f2a40");
+        if (b.mid === "ruins") for (let j = 0; j < 5; j++) r(x + j * bw / 10, ground - ht - 10 + j * 2, bw - j * bw / 5, 2, "#2a2438");
+        for (let wy = ground - ht + 7; wy < ground - 10; wy += 11) for (let wx = x + 4; wx < x + bw - 6; wx += 10) r(wx, wy, 4, 5, noise(wx * wy) > (b.mid === "city" ? .6 : .9) ? "#ffe082" : "#2f2a40");
+        x += bw + 6 + (b.mid === "ruins" ? 22 : 0);
+      } else if (b.mid === "reeds") {
+        if (i % 3 === 0) { r(x + 8, ground - 44, 4, 44, "#2c3a2e"); r(x, ground - 34, 10, 3, "#2c3a2e"); r(x + 12, ground - 40, 9, 3, "#2c3a2e"); }
+        for (let j = 0; j < 4; j++) { const ht = 8 + noise(i * 7 + j) * 12; r(x + 22 + j * 5, ground - ht, 2, ht, "#77905a"); r(x + 21 + j * 5, ground - ht - 4, 4, 5, "#7a5a3a"); }
+        x += 52;
+      } else if (b.mid === "castle") {
+        r(x, ground - 34, 46, 34, "#6b4a5e"); for (let j = 0; j < 4; j++) r(x + j * 12, ground - 40, 8, 6, "#6b4a5e");
+        if (i % 2 === 0) { r(x + 14, ground - 66, 18, 32, "#7d5a6c"); for (let j = 0; j < 3; j++) r(x + 14 + j * 7, ground - 71, 4, 5, "#7d5a6c"); r(x + 21, ground - 58, 4, 8, "#ffd180"); r(x + 22, ground - 82, 1, 11, OUT); r(x + 23, ground - 82, 9, 6, "#e53935"); }
+        for (let j = 0; j < 3; j++) r(x + 4 + j * 15, ground - 20 - (j % 2) * 8, 8, 2, "#533849");
+        x += 46;
+      } else {
+        const ht = 10 + n * 22, col = i % 2 ? "#5ee7d8" : "#c58cff";
+        r(x, ground - ht, 6, ht, col); r(x + 1, ground - ht - 4, 4, 4, col); r(x + 7, ground - ht * .6, 4, ht * .6, col); r(x + 1, ground - ht + 2, 2, ht - 4, "#ffffff88");
+        r(x + 14, 0, 8 + n * 6, 8 + noise(i + 3) * 22, "#120e1f"); r(x + 16, 8 + noise(i + 3) * 22, 4, 6, "#120e1f");
+        x += 38;
+      }
+    }
+    // 지면(전투 공간)과 아래 지형
+    r(0, ground, w, 12, b.ground); r(0, ground, w, 2, b.edge); r(0, ground - 1, w, 1, OUT);
+    r(0, ground + 12, w, h - ground - 12, b.dirt); r(0, ground + 12, w, 2, "#00000044");
+    for (let i = 0; i < w / 6; i++) { r(noise(i) * w, ground + 3 + noise(i + 50) * 7, 3, 1, b.edge); r(noise(i + 20) * w, ground + 16 + noise(i + 70) * Math.max(1, h - ground - 20), 3, 2, "#00000038"); }
+    if (b.pool) for (let i = 0; i < w / 80; i++) { const x = i * 80 + noise(i) * 40; r(x, ground + 5, 26, 5, b.pool); r(x + 4, ground + 6, 8, 1, "#8fb7a8"); }
+    return cache[k] = c;
+  }
+
+  // ---- 기지 (44x64) ----
+  function base(enemy) {
+    const k = "base" + enemy;
+    if (cache[k]) return cache[k];
+    const c = canvas(44, 64), g = c.getContext("2d");
+    const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const box = (x, y, w, h, col) => { r(x - 1, y - 1, w + 2, h + 2, OUT); r(x, y, w, h, col); r(x + w - 3, y, 3, h, "#00000040"); r(x, y, 2, h, "#ffffff30"); };
+    if (enemy) {
+      for (const x of [3, 17, 31]) box(x, 15, 10, 9, "#a9343a");
+      box(4, 24, 36, 39, "#c0444a"); box(13, 8, 18, 18, "#a9343a");
+      r(16, 13, 4, 3, "#ffeb3b"); r(24, 13, 4, 3, "#ffeb3b"); r(21, 1, 1, 7, OUT); r(22, 1, 9, 5, "#3a1c2c");
+      box(14, 44, 16, 19, "#3a1c2c"); for (let x = 16; x < 30; x += 4) r(x, 44, 1, 19, "#8a8a99");
+      for (const [x, y] of [[8, 30], [30, 30], [19, 35], [7, 46], [33, 50]]) r(x, y, 5, 2, "#8c2a35");
+    } else {
+      box(5, 26, 34, 37, "#d9e2ef"); box(2, 20, 10, 43, "#4d7fd1"); box(32, 20, 10, 43, "#4d7fd1");
+      for (const x of [2, 32]) { box(x + 2, 13, 6, 6, "#2d5ba8"); r(x + 4, 9, 2, 4, "#2d5ba8"); r(x + 3, 30, 4, 7, "#ffe082"); }
+      box(13, 16, 18, 12, "#4d7fd1"); r(21, 3, 1, 13, OUT); r(22, 3, 11, 7, "#42a5f5"); r(25, 5, 3, 3, "#fff");
+      box(15, 46, 14, 17, "#8d5a33"); r(26, 54, 2, 2, "#ffd54f"); r(19, 32, 6, 8, "#4d7fd1"); r(21, 34, 2, 4, "#fff");
+    }
+    return cache[k] = c;
+  }
+
+  // ---- 아이콘 (8x8) ----
+  const ICONS = {
+    coin: ["#ffd54f", "..XXXX..", ".XXXXXX.", "XXX..XXX", "XX.XXXXX", "XX.XXXXX", "XXX..XXX", ".XXXXXX.", "..XXXX.."],
+    people: ["#bbdefb", "..XX....", "..XX.XX.", ".....XX.", ".XXXX...", "XXXXXXXX", "XXXXXXXX", "XX.X.XXX", "........"],
+    pause: ["#ffffff", ".XX..XX.", ".XX..XX.", ".XX..XX.", ".XX..XX.", ".XX..XX.", ".XX..XX.", ".XX..XX.", ".XX..XX."],
+    shock: ["#ffe082", "X..X....", ".X.XX...", "..XXXX..", "XXXXXXXX", "..XXXX..", ".X.XX...", "X..X....", "........"],
+    zap: ["#fff176", "....XXX.", "...XXX..", "..XXX...", ".XXXXXX.", "...XXX..", "..XXX...", "..XX....", "..X....."],
+    heal: ["#a5d6a7", "..XXXX..", "..XXXX..", "XXXXXXXX", "XXXXXXXX", "XXXXXXXX", "XXXXXXXX", "..XXXX..", "..XXXX.."],
+    boost: ["#80deea", "X...X...", "XX..XX..", ".XX..XX.", "..XX..XX", "..XX..XX", ".XX..XX.", "XX..XX..", "X...X..."],
+    skill: ["#ffab91", "...XX...", "...XX...", "XXXXXXXX", ".XXXXXX.", "..XXXX..", ".XXXXXX.", ".XX..XX.", "X......X"],
+    stop: ["#ffeb3b", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX...", "...XX...", "..X..X..", ".X.XX.X.", "XXXXXXXX"],
+    slow: ["#4fc3f7", "..XXXX..", "..XXXX..", "..XXXX..", "..XXXX..", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX..."],
+    weaken: ["#ff8a65", "......X.", ".....XX.", "....XX..", "........", "X.X.....", ".X......", "X.X.....", "........"],
+    disable: ["#e040fb", "XX....XX", "XXX..XXX", ".XXXXXX.", "..XXXX..", "..XXXX..", ".XXXXXX.", "XXX..XXX", "XX....XX"],
+  };
+  function icon(key) {
+    const k = "icon" + key;
+    if (cache[k]) return cache[k];
+    const [col, ...rows] = ICONS[key] || ICONS.skill;
+    const c = canvas(10, 10), g = c.getContext("2d");
+    for (const [ox, oy, color] of [[0, 1, OUT], [2, 1, OUT], [1, 0, OUT], [1, 2, OUT], [1, 1, col]])
+      rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === "X") { g.fillStyle = color; g.fillRect(x + ox, y + oy, 1, 1); } }));
+    return cache[k] = c;
+  }
+
+  // 캔버스를 <img> 로 (카드·버튼용)
+  function img(source, className = "px") {
+    const n = new Image();
+    n.src = source.toDataURL(); n.className = className; n.alt = "";
+    return n;
+  }
+
+  return { SPRITES, BACKGROUNDS, sprite, tint, background, base, icon, img };
+})();

@@ -109,7 +109,7 @@ if (typeof document !== "undefined") {
 
   function unitForm(u, isEnemy) {
     const basic = group("기본 정보", field(u, "name", "이름", "text"), field(u, "desc", "설명", "area"), field(u, "color", "색 (그림이 없을 때)", "color"),
-      field(u, "size", "크기 배수 (비우면 1)"), asset(u, "image", "그림", "image"), asset(u, "sound", "공격 소리", "audio"));
+      field(u, "size", "크기 배수 (비우면 1)"), field(u, "sprite", "기본 도트 그림", "text", Object.entries(Art.SPRITES).map(([k, v]) => [k, v.name])), asset(u, "image", "올린 그림 (있으면 우선)", "image"), asset(u, "sound", "공격 소리", "audio"));
     if (isEnemy) basic.append(field(u, "bounty", "처치 보상 자원"));
     else basic.append(field(u, "grade", "등급", "text", GRADES.map(g => [g, g])), field(u, "role", "역할", "text"), field(u, "start", "처음부터 보유", "checkbox"),
       field(u, "unlock", "이 스테이지를 깨면 획득", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]),
@@ -153,6 +153,7 @@ if (typeof document !== "undefined") {
     return [
       group("기본 정보", field(s, "name", "이름", "text"), field(s, "desc", "설명", "area"),
         field(s, "mode", "종류", "text", [["main", "메인 스토리 (순서대로 해금)"], ["explore", "지역 탐사"], ["special", "특별 작전"]]),
+        field(s, "bg", "전투 배경", "text", Object.entries(Art.BACKGROUNDS).map(([k, v]) => [k, v.name])),
         field(s, "difficulty", "난이도 별 (1~5)"), field(s, "baseHp", "적 기지 체력"), field(s, "allyHp", "아군 기지 추가 체력"), field(s, "limit", "동시 출격 제한")),
       group("적 출현", ...s.waves.map((w, i) => row(
         field(w, "enemy", "적", "text", D.enemies.map(e => [e.id, e.name])), field(w, "at", "첫 등장(초)"), field(w, "count", "마릿수"), field(w, "every", "간격(초)"),

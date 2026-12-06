@@ -3,42 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>땅따먹기 - 시험판</title>
-<style>
-  * { box-sizing: border-box; margin: 0; touch-action: manipulation; user-select: none; }
-  body { font: 14px system-ui, sans-serif; background: #1d2233; color: #eee; height: 100dvh; overflow: hidden; }
-  button { font: inherit; color: #eee; background: #39415c; border: 2px solid #59638a; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
-  button:disabled { opacity: .4; cursor: default; }
-  button.on { border-color: #ffd54f; background: #55502f; }
-  #menu { height: 100%; overflow: auto; padding: 12px; max-width: 900px; margin: auto; }
-  #gate { height: 100%; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 12px; }
-  #nickform { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-  input { font: inherit; padding: 6px; user-select: text; }
-  #menu h2 { font-size: 15px; margin: 10px 0 6px; }
-  #grow .row { align-items: center; margin-bottom: 4px; }
-  #grow span { min-width: 20em; }
-  .row { display: flex; flex-wrap: wrap; gap: 6px; }
-  #battle { height: 100%; display: flex; flex-direction: column; max-width: 1100px; margin: auto; }
-  #top { display: flex; gap: 8px; align-items: center; padding: 4px 8px; }
-  #info { flex: 1; font-variant-numeric: tabular-nums; }
-  #field { flex: 1; min-height: 0; position: relative; }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #actions { display: flex; gap: 6px; padding: 4px 6px; min-height: 40px; }
-  #deck { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; padding: 0 6px 6px; }
-  #deck button { padding: 4px 2px; font-size: 12px; min-height: 52px; line-height: 1.25; border-bottom-width: 5px; word-break: keep-all; }
-  #over { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; background: #000a; font-size: 22px; }
-  dialog { margin: auto; background: #1d2233; color: #eee; border: 2px solid #59638a; border-radius: 8px; padding: 16px 24px; max-height: 80dvh; }
-  dialog ul { list-style: none; padding: 0; line-height: 1.8; margin-bottom: 10px; }
-  [hidden] { display: none !important; }
-  #rotate { display: none; }
-  @media (orientation: portrait) and (max-width: 700px) {
-    #rotate { display: flex; position: fixed; inset: 0; background: #1d2233; align-items: center; justify-content: center; z-index: 9; }
-  }
-</style>
+<title>땅따먹기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="rotate">휴대폰을 가로로 돌려 주세요</div>
 <div id="gate">
+  <h1>땅따먹기</h1>
   <p id="msg" role="status">불러오는 중…</p>
   <button id="login" hidden>구글로 로그인</button>
   <form id="nickform" hidden>
@@ -48,30 +20,65 @@
   <button id="retry" hidden>다시 시도</button>
 </div>
 <div id="menu" hidden>
-  <p class="row"><span id="who"></span><button id="logout" hidden>로그아웃</button><span id="saved" role="status"></span></p>
-  <h2>스테이지</h2><div class="row" id="stages"></div><p id="desc" style="font-size:12px;margin-top:4px"></p>
-  <h2>출전 덱 <span id="count"></span></h2><div class="row" id="chars"></div>
-  <h2>기지 기술</h2><div class="row" id="skills"></div>
-  <p style="margin-top:12px"><button id="start">전투 시작</button></p>
-  <h2>가차</h2>
-  <div class="row"><button id="pull1"></button><button id="pull10"></button></div>
-  <p id="odds" style="font-size:12px;margin:4px 0"></p><p><button id="got" hidden>뽑은 캐릭터 상세 보기</button></p>
-  <dialog id="detail" aria-label="뽑은 캐릭터"><ul id="results"></ul><form method="dialog"><button>닫기</button></form></dialog>
-  <h2>성장</h2><p id="res" role="status"></p>
-  <div class="row" id="power" style="margin:6px 0"></div>
-  <div id="grow"></div>
+  <header>
+    <button id="back">◀ 뒤로</button><h1 id="title"></h1>
+    <span id="res" class="chip" role="status"></span>
+  </header>
+  <main>
+    <section id="page-home">
+      <nav id="tiles">
+        <button data-go="stages" class="big"><img class="px" data-icon="skill" alt="">전투</button>
+        <button data-go="deck"><img class="px" data-icon="people" alt="">편성</button>
+        <button data-go="gacha"><img class="px" data-icon="coin" alt="">가차</button>
+        <button data-go="grow"><img class="px" data-icon="heal" alt="">성장</button>
+      </nav>
+      <p class="row center"><span id="who"></span><button id="logout" hidden>로그아웃</button><span id="saved" role="status"></span></p>
+    </section>
+    <section id="page-stages" hidden>
+      <div class="grid wide" id="stages"></div><p id="desc"></p>
+      <p class="row center"><button data-go="deck">편성 바꾸기</button><button id="start" class="primary">전투 시작</button></p>
+    </section>
+    <section id="page-deck" hidden>
+      <h2>출전 덱 <span id="count"></span></h2><div class="grid" id="chars"></div>
+      <h2>기지 기술</h2><div class="grid" id="skills"></div>
+    </section>
+    <section id="page-gacha" hidden>
+      <div class="row center"><button id="pull1" class="primary"></button><button id="pull10" class="primary"></button></div>
+      <p id="odds" class="center"></p><p class="center"><button id="got" hidden>뽑은 캐릭터 상세 보기</button></p>
+      <dialog id="detail" aria-label="뽑은 캐릭터"><ul id="results"></ul><form method="dialog"><button>닫기</button></form></dialog>
+    </section>
+    <section id="page-grow" hidden>
+      <p id="level"></p>
+      <div class="row" id="power"></div>
+      <div id="grow"></div>
+    </section>
+  </main>
 </div>
 <div id="battle" hidden>
-  <div id="top"><span id="info"></span><button id="pause">일시정지</button></div>
-  <div id="field"><canvas></canvas><div id="over" hidden></div></div>
-  <div id="actions"><button id="wallet"></button><button id="skill"></button><span class="row" id="actives"></span></div>
+  <div id="field">
+    <canvas></canvas>
+    <div id="top">
+      <div class="chip money"><img class="px" data-icon="coin" alt="자원"><b id="money"></b><small id="money-max"></small></div>
+      <div class="chip"><img class="px" data-icon="people" alt="출격"><span id="units"></span></div>
+      <div class="chip stage"><span id="stage-name"></span><span id="time"></span></div>
+      <button id="pause" aria-label="일시정지"><img class="px" data-icon="pause" alt=""></button>
+    </div>
+  </div>
+  <div id="actions">
+    <button id="wallet"><img class="px" data-icon="coin" alt=""><span id="wallet-level"></span><b id="wallet-cost"></b></button>
+    <span id="actives"></span>
+    <button id="skill"><img class="px" id="skill-icon" alt=""><span id="skill-name"></span><b id="skill-uses"></b><span class="wait" id="skill-wait"></span></button>
+  </div>
   <div id="deck"></div>
+  <div id="over" hidden></div>
 </div>
 <script src="data.js"></script>
 <script src="battle.js"></script>
 <script src="firebase-config.js"></script>
 <script src="growth.js"></script>
 <script src="account.js"></script>
+<script src="art.js"></script>
+<script src="view.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
