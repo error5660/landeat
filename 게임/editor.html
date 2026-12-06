@@ -4,12 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>땅따먹기 편집기</title>
+<link rel="manifest" href="editor.webmanifest">
+<meta name="theme-color" content="#241d38">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   * { box-sizing: border-box; margin: 0; }
   :root { --ink: #1b1426; --panel: #3b3355; --hi: #5a4f7d; --text: #fff7e6; --gold: #ffd54f; }
   body { font: 14px/1.5 "Galmuri11", system-ui, sans-serif; background: #241d38; color: var(--text); }
   .px { image-rendering: pixelated; }
+  #tools { position: fixed; right: 8px; bottom: 8px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 60vw; }
+  #tools button { font-size: 12px; padding: 5px 8px; }
+  #tools p { font-size: 12px; padding: 6px 8px; background: var(--ink); border: 2px solid var(--hi); }
+  #tools p[hidden] { display: none; }
   button, input, select, textarea { font: inherit; color: var(--text); border: 2px solid var(--ink); border-radius: 0; }
   button { background: var(--panel); box-shadow: inset 2px 2px 0 var(--hi), inset -2px -2px 0 #00000055; padding: 6px 12px; cursor: pointer; }
   button:active { transform: translateY(2px); }
@@ -53,10 +62,15 @@ table.compare { border-collapse: collapse; font-size: 12px; } .compare th, .comp
 <div id="status" role="status">불러오는 중…</div>
 <p style="padding:0 12px"><button id="login" hidden>구글로 로그인</button></p>
 <main hidden><nav id="list"></nav><div id="form"></div></main>
+<div id="tools">
+  <button id="full" hidden>전체화면</button><button id="install" hidden>앱 설치</button>
+  <p id="hint" hidden>크롬 메뉴(⋮) → '앱 설치' 또는 '홈 화면에 추가'를 눌러 주세요</p>
+</div>
 <script src="data.js"></script>
 <script src="firebase-config.js"></script>
 <script src="art.js"></script>
 <script src="account.js"></script>
 <script src="editor.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
