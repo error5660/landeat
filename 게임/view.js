@@ -34,6 +34,14 @@ const View = (() => {
     const X = x => Math.round(pad + x / battle.fieldWidth * (w - pad * 2));
     const rect = (x, y, wd, ht, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(wd), Math.round(ht)); };
     g.drawImage(Art.background(B.stage.bg, w, h, ground), 0, 0);
+    const custom = assets[B.stage.image];
+    if (custom?.complete && custom.naturalWidth) {   // 지면 위를 비율 유지하며 가득 채움 (아래 정렬)
+      const scale = Math.max(w / custom.naturalWidth, (ground - 1) / custom.naturalHeight);
+      const iw = custom.naturalWidth * scale, ih = custom.naturalHeight * scale;
+      g.save(); g.beginPath(); g.rect(0, 0, w, ground - 1); g.clip();
+      g.drawImage(custom, (w - iw) / 2, ground - 1 - ih, iw, ih);
+      g.restore();
+    }
 
     // 기지
     bases.forEach((s, i) => {

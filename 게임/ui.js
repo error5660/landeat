@@ -325,7 +325,10 @@ $("#nickform").onsubmit = async e => {
 if (PREVIEW) {
   const local = JSON.parse(localStorage.getItem("ttang-draft") || "null");
   useData(local?.data || GAME_DATA, id => local?.assets[id]).then(() => enter({   // 전부 해금·보유
-    clears: Object.fromEntries(D.stages.map(s => [s.id, 1])), chars: Object.fromEntries(D.characters.map(c => [c.id, { own: true }])), xp: 100000, gems: 100000, mats: 100 }));
+    clears: Object.fromEntries(D.stages.map(s => [s.id, 1])), chars: Object.fromEntries(D.characters.map(c => [c.id, { own: true }])), xp: 100000, gems: 100000, mats: 100 })).then(() => {
+    const stage = new URLSearchParams(location.search).get("stage");
+    if (D.stages.some(s => s.id === stage)) { pick.stage = stage; go("stages"); }
+  });
 } else if (!FIREBASE_CONFIG) enter({});
 else createAccount(FIREBASE_CONFIG).then(a => { account = a; a.onUser(signedIn); })
   .catch(e => { console.error(e); screen("Firebase를 불러오지 못했습니다", "retry"); });

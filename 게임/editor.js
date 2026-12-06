@@ -60,14 +60,14 @@ if (typeof document !== "undefined") {
     } else {
       input = make(type === "area" ? "textarea" : "input", type === "area" ? { rows: 2 } : { type, step: "any" });
       input.value = obj[key] ?? (type === "color" ? "#888888" : "");
-      input.onchange = () => set(type === "number" ? input.valueAsNumber : input.value);
+      input.onchange = () => { set(type === "number" ? input.valueAsNumber : input.value); if (["name", "color", "size"].includes(key)) render(); };
     }
     return make("label", { className: type === "area" ? "wide" : "" }, label, input);
   }
 
   // 그림은 128px 로 줄여 저장, 소리는 300KB 이하만
   // shortcut: 소리는 다시 압축하지 않음. 긴 음악이 필요하면 저장소 파일로
-  function asset(obj, key, label, kind) {
+  function asset(obj, key, label, kind, max = 128) {
     const input = make("input", { type: "file", accept: kind + "/*" });
     input.onchange = async () => {
       const file = input.files[0];
@@ -75,7 +75,7 @@ if (typeof document !== "undefined") {
       let url;
       try {
         if (kind === "image") {
-          const bmp = await createImageBitmap(file), k = Math.min(1, 128 / Math.max(bmp.width, bmp.height));
+          const bmp = await createImageBitmap(file), k = Math.min(1, max / Math.max(bmp.width, bmp.height));
           const cv = make("canvas", { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
           cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
           url = cv.toDataURL("image/webp", .85);
@@ -95,6 +95,34 @@ if (typeof document !== "undefined") {
     return box;
   }
 
+  // ---- 그림 미리보기 (게임과 같은 art.js 사용) ----
+  const uploaded = x => files[x?.image];
+  const pic = (u, className = "px") => uploaded(u) ? make("img", { src: files[u.image], className, alt: "" }) : Art.img(Art.sprite(u.sprite, u.color || "#888888"), className);
+  function scene(s) {
+    const cv = make("canvas", { width: 200, height: 90, className: "px scene" }), g = cv.getContext("2d");
+    g.drawImage(Art.background(s.bg, 200, 90, 70), 0, 0);
+    const paint = () => {
+      g.drawImage(Art.base(true), 6, 22, 33, 48); g.drawImage(Art.base(false), 161, 22, 33, 48);
+    };
+    if (uploaded(s)) { const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, 200, 70); paint(); }; im.src = files[s.image]; }
+    else paint();
+    return cv;
+  }
+  // 눌러서 고르는 그림 목록
+  function picker(obj, key, title, entries, draw) {
+    return group(title, bar(...entries.map(([k, v]) => {
+      const b = button("", () => { obj[key] = k; changed(); }, "pick" + (obj[key] === k ? " on" : ""));
+      b.setAttribute("aria-pressed", obj[key] === k);
+      b.append(draw(k), make("span", { textContent: v.name }));
+      return b;
+    })));
+  }
+  function preview(u) {
+    const forms = [u, ...[2, 3].map(n => ({ ...u, ...Object.fromEntries(Object.entries(u.forms?.[n] || {}).filter(([k, v]) => v && ["color", "image"].includes(k))) }))];
+    const shown = "grade" in u ? forms : [u];
+    return group("미리보기", bar(...shown.map((x, i) => make("figure", {}, pic(x, "px big"), make("figcaption", { textContent: shown.length > 1 ? `${i + 1}형태` : u.name })))));
+  }
+
   function mezEditor(u, title = "고유 능력 (메즈)") {
     const list = u.mez || [];
     return group(title, ...list.map((m, i) => row(
@@ -109,7 +137,7 @@ if (typeof document !== "undefined") {
 
   function unitForm(u, isEnemy) {
     const basic = group("기본 정보", field(u, "name", "이름", "text"), field(u, "desc", "설명", "area"), field(u, "color", "색 (그림이 없을 때)", "color"),
-      field(u, "size", "크기 배수 (비우면 1)"), field(u, "sprite", "기본 도트 그림", "text", Object.entries(Art.SPRITES).map(([k, v]) => [k, v.name])), asset(u, "image", "올린 그림 (있으면 우선)", "image"), asset(u, "sound", "공격 소리", "audio"));
+      field(u, "size", "크기 배수 (비우면 1)"), asset(u, "image", "올린 그림 (있으면 우선)", "image"), asset(u, "sound", "공격 소리", "audio"));
     if (isEnemy) basic.append(field(u, "bounty", "처치 보상 자원"));
     else basic.append(field(u, "grade", "등급", "text", GRADES.map(g => [g, g])), field(u, "role", "역할", "text"), field(u, "start", "처음부터 보유", "checkbox"),
       field(u, "unlock", "이 스테이지를 깨면 획득", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]),
@@ -119,7 +147,9 @@ if (typeof document !== "undefined") {
     if (u.attack === "area") battle.append(field(u, "splash", "범위 반경"));
     if (u.attack === "far") { u.band ||= [100, u.range]; battle.append(field(u.band, 0, "구간 시작 거리"), field(u.band, 1, "구간 끝 거리")); }
     u.mez ||= [];
-    const out = [basic, battle, mezEditor(u)];
+    const out = [preview(u), basic,
+      picker(u, "sprite", "기본 도트 그림 (그림을 올리면 올린 그림이 우선)", Object.entries(Art.SPRITES), k => Art.img(Art.sprite(k, u.color || "#888888"))),
+      battle, mezEditor(u)];
     if (isEnemy) {
       out.push(group("면역", ...Object.entries(MEZ_NAMES).map(([type, name]) => {
         const box = make("input", { type: "checkbox", checked: (u.immune || []).includes(type) });
@@ -150,12 +180,18 @@ if (typeof document !== "undefined") {
 
   function stageForm(s) {
     s.reward ||= {}; s.first ||= {};
+    const total = s.waves.reduce((n, w) => n + (w.count || 0), 0);
+    const end = Math.max(0, ...s.waves.map(w => (w.at || 0) + ((w.count || 1) - 1) * (w.every || 0)));
     return [
+      group("미리보기", bar(scene(s)), make("p", { className: "wide", textContent: `적 ${total}마리 · 마지막 출현 약 ${end}초` }),
+        bar(button("▶ 이 스테이지 해보기", () => tryOut(s.id), "main"))),
+      picker(s, "bg", "전투 배경", Object.entries(Art.BACKGROUNDS), k => Art.img(Art.background(k, 96, 54, 42))),
+      group("직접 그린 배경 (선택)", asset(s, "image", "배경 그림 (가로로 긴 그림, 지면 위에 깔림)", "image", 640)),
       group("기본 정보", field(s, "name", "이름", "text"), field(s, "desc", "설명", "area"),
         field(s, "mode", "종류", "text", [["main", "메인 스토리 (순서대로 해금)"], ["explore", "지역 탐사"], ["special", "특별 작전"]]),
-        field(s, "bg", "전투 배경", "text", Object.entries(Art.BACKGROUNDS).map(([k, v]) => [k, v.name])),
         field(s, "difficulty", "난이도 별 (1~5)"), field(s, "baseHp", "적 기지 체력"), field(s, "allyHp", "아군 기지 추가 체력"), field(s, "limit", "동시 출격 제한")),
       group("적 출현", ...s.waves.map((w, i) => row(
+        pic(D.enemies.find(e => e.id === w.enemy) || {}, "px mini"),
         field(w, "enemy", "적", "text", D.enemies.map(e => [e.id, e.name])), field(w, "at", "첫 등장(초)"), field(w, "count", "마릿수"), field(w, "every", "간격(초)"),
         field(w, "hpMult", "체력 배수"), field(w, "atkMult", "공격 배수"), field(w, "baseBelow", "적 기지 %이하일 때"),
         button("삭제", () => { s.waves.splice(i, 1); changed(); }, "danger"))),
@@ -233,15 +269,24 @@ if (typeof document !== "undefined") {
     ];
   }
 
+  function tryOut(stage) {
+    keep();
+    open("index.html?preview=1" + (stage ? "&stage=" + encodeURIComponent(stage) : ""), "ttang-preview");
+  }
+
+  const search = Object.assign(document.createElement("input"), { type: "search", placeholder: "이름 검색", ariaLabel: "이름 검색" });
+  const filter = () => document.querySelectorAll("#list .entry").forEach(b => b.hidden = !b.textContent.includes(search.value.trim()));
+  search.oninput = filter;
+
   function render() {
     $("#tabs").replaceChildren(
       ...Object.entries(TABS).map(([k, t]) => button(t, async () => {
-        tab = k; index = 0; say("");
+        tab = k; index = 0; search.value = ""; say("");
         if (k === "users") { try { users = await account.users(); } catch (e) { users = []; say("유저 목록 실패: " + (e.code || e.message)); } }
         render();
       }, tab === k ? "on" : "")),
       make("span", { className: "space" }),
-      button("▶ 미리 해보기", () => { keep(); open("index.html?preview=1", "ttang-preview"); }),
+      button("▶ 미리 해보기", () => tryOut()),
       button("게시본 불러오기", () => reload("loadGame", "지금 게시된 내용")),
       button("직전 게시본", () => reload("loadBackup", "직전에 게시했던 내용")),
       button("게시하기", publish, "main"));
@@ -251,7 +296,16 @@ if (typeof document !== "undefined") {
     $("#list").hidden = tab === "config";
     $("#list").replaceChildren(
       ...(blank[tab] ? [listButtons()] : []),
-      ...list.map((x, i) => button(x.name || x.nickname || x.uid, () => { index = i; render(); }, i === index ? "on" : "")));
+      ...(list.length ? [search] : []),
+      ...list.map((x, i) => {
+        const b = button("", () => { index = i; render(); }, "entry" + (i === index ? " on" : ""));
+        if (tab === "characters" || tab === "enemies") b.append(pic(x));
+        if (tab === "stages") b.append(Art.img(Art.background(x.bg, 48, 30, 23)));
+        if (tab === "baseSkills") b.append(Art.img(Art.icon(x.id)));
+        b.append(make("span", { textContent: x.name || x.nickname || x.uid }));
+        return b;
+      }));
+    filter();
     let content = [];
     if (tab === "config") {
       const sounds = D.config.sounds ||= {};

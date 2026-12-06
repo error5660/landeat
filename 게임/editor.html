@@ -4,35 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>땅따먹기 편집기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   * { box-sizing: border-box; margin: 0; }
-  body { font: 15px/1.5 system-ui, sans-serif; background: #f4f5f9; color: #1d2233; }
-  button, input, select, textarea { font: inherit; color: inherit; }
-  button { background: #fff; border: 1px solid #c3c8da; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-  button:hover { border-color: #3b5bdb; }
-  button.on { background: #3b5bdb; border-color: #3b5bdb; color: #fff; }
-  button.main { background: #2b7a3b; border-color: #2b7a3b; color: #fff; }
-  button.danger { color: #c92a2a; }
-  input, select, textarea { background: #fff; border: 1px solid #c3c8da; border-radius: 6px; padding: 5px 8px; width: 100%; }
-  input[type=checkbox] { width: 20px; height: 20px; }
+  :root { --ink: #1b1426; --panel: #3b3355; --hi: #5a4f7d; --text: #fff7e6; --gold: #ffd54f; }
+  body { font: 14px/1.5 "Galmuri11", system-ui, sans-serif; background: #241d38; color: var(--text); }
+  .px { image-rendering: pixelated; }
+  button, input, select, textarea { font: inherit; color: var(--text); border: 2px solid var(--ink); border-radius: 0; }
+  button { background: var(--panel); box-shadow: inset 2px 2px 0 var(--hi), inset -2px -2px 0 #00000055; padding: 6px 12px; cursor: pointer; }
+  button:active { transform: translateY(2px); }
+  :focus-visible { outline: 2px solid var(--gold); }
+  button.on { outline: 3px solid var(--gold); outline-offset: -1px; }
+  button.main { background: #d97a2b; --hi: #ffb35c; }
+  button.danger { background: #8e3342; --hi: #c0525f; }
+  input, select, textarea { background: #241d38; box-shadow: inset 2px 2px 0 #00000066; border-color: #6d6190; padding: 5px 8px; width: 100%; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); }
   input[type=color] { height: 36px; padding: 2px; }
-  header { position: sticky; top: 0; background: #fff; border-bottom: 1px solid #dde0ea; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; z-index: 2; }
+  header { position: sticky; top: 0; background: var(--ink); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; z-index: 2; }
   header .space { flex: 1; }
-  #status { padding: 6px 12px; white-space: pre-line; }
+  #status { padding: 6px 12px; white-space: pre-line; color: var(--gold); min-height: 33px; }
   main { display: flex; gap: 12px; padding: 0 12px 40px; align-items: flex-start; }
-  #list { width: 230px; display: flex; flex-direction: column; gap: 4px; flex: none; }
-  #list > button { text-align: left; }
+  #list { width: 240px; display: flex; flex-direction: column; gap: 4px; flex: none; position: sticky; top: 56px; max-height: calc(100dvh - 64px); overflow: auto; padding: 2px; }
+  #list > * { flex: none; }
+  .entry { display: flex; align-items: center; gap: 8px; text-align: left; }
+  .entry img { width: 32px; height: 32px; object-fit: contain; }
   #form { flex: 1; min-width: 0; max-width: 820px; }
-  fieldset { background: #fff; border: 1px solid #dde0ea; border-radius: 10px; padding: 12px; margin-bottom: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; min-width: 0; }
-  legend { font-weight: 700; padding: 0 4px; }
-  label { display: flex; flex-direction: column; font-size: 13px; color: #4a5170; min-width: 0; }
+  fieldset { background: #2f2848; border: 2px solid var(--ink); box-shadow: inset 2px 2px 0 var(--hi); padding: 12px; margin-bottom: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-items: end; min-width: 0; }
+  legend { font-weight: 700; padding: 0 6px; background: var(--ink); color: var(--gold); }
+  label { display: flex; flex-direction: column; font-size: 12px; color: #d8cfe8; min-width: 0; }
   .wide { grid-column: 1 / -1; }
   .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
-  .item { border-bottom: 1px solid #e8eaf2; padding-bottom: 8px; }
+  .item { border-bottom: 2px dashed #5a4f7d; padding-bottom: 10px; }
   .item label { width: 130px; }
-  img.thumb { width: 48px; height: 48px; object-fit: contain; }
+  .pick { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; padding: 6px; }
+  .pick img { height: 48px; }
+  figure { text-align: center; background: #8fd3ff; color: var(--ink); border: 2px solid var(--ink); padding: 6px 10px; }
+  img.big { width: 96px; height: 96px; object-fit: contain; }
+  img.mini { width: 36px; height: 36px; object-fit: contain; }
+  img.thumb { width: 64px; height: 48px; object-fit: contain; }
+  canvas.scene { width: 100%; max-width: 600px; border: 2px solid var(--ink); }
   [hidden] { display: none !important; }
-  @media (max-width: 640px) { main { flex-direction: column; } #list { width: 100%; max-height: 30dvh; overflow: auto; } #form { width: 100%; } }
+  @media (max-width: 640px) { main { flex-direction: column; } #list { width: 100%; position: static; max-height: 34dvh; } #form { width: 100%; } header { position: static; } }
 </style>
 </head>
 <body>
