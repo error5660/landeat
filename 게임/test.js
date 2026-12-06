@@ -4,7 +4,7 @@ const D = require("./data.js"), create = require("./battle.js");
 const ids = D.characters.map(c => c.id);
 const mk = (stage = "s1", skill = "shock", r = () => 0) => create(D, stage, ids.slice(0, 8), skill, 1, r);
 
-assert.strictEqual(D.characters.length, 10); assert.strictEqual(D.enemies.length, 16); assert.strictEqual(D.stages.length, 6);
+assert.strictEqual(D.characters.length, 10); assert.strictEqual(D.enemies.length, 16); assert.strictEqual(D.stages.length, 24);
 D.stages.forEach(s => s.waves.forEach(w => assert(D.enemies.some(e => e.id === w.enemy), w.enemy)));
 
 let B = mk();
@@ -86,8 +86,8 @@ assert.deepStrictEqual(D.characters.filter(c => G.owned(v, c)).map(c => c.id), [
 v.clears.s1 = 1; assert(!G.owned(v, D.characters.find(c => c.id === "buzz")), "스테이지 클리어로는 캐릭터를 안 줌");
 assert(G.owned(v, { id: "x", unlock: "s1" }), "편집기에서 unlock 을 걸면 동작함");
 const gemSources = D.stages.filter(s => s.reward.gems);
-assert.strictEqual(gemSources.length, 0, "보석은 반복 보상에 없음");
-assert(D.stages.every(s => s.first.gems === 10), "새 스테이지 첫 클리어 보석 10");
+assert(gemSources.every(s => +s.id.slice(1) >= 16), "반복 보석은 16스테이지부터");
+assert(D.stages.every(s => s.first.gems >= 10), "첫 클리어 보석 10 이상");
 assert.strictEqual(G.pull(D, v, 10), null);
 v.gems = 200;
 const [p1, p2] = G.pull(D, v, 2, () => 0);
@@ -161,10 +161,14 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "shin").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 2 && m.enemies.length === 16 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.version === 3 && m.enemies.length === 16 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
   assert(m.characters.filter(c => c.start).length === 1 && !m.characters.some(c => c.unlock) && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
   assert.deepStrictEqual(withDefaults(D, D).enemies.length, 16);
+  // v2 게시본: 새 스테이지는 메인 끝에 붙고, 관리자가 고친 보상은 그대로
+  const v2 = structuredClone(D); v2.version = 2; v2.stages = v2.stages.filter(s => +s.id.slice(1) < 6 || s.id === "e1"); v2.stages[0].reward.xp = 7;
+  const n = withDefaults(D, v2);
+  assert(n.stages.length === 24 && n.stages[0].reward.xp === 7 && n.stages.at(-1).id === "e1" && n.stages[5].id === "s8", "v2 게시본에 새 스테이지 추가");
 }
 assert.deepStrictEqual(validate(D), []);
 console.log("OK");

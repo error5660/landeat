@@ -343,6 +343,14 @@ function hud() {
   if (money !== null && now - money >= 10) $("#money").animate([{ transform: "scale(1.35)", color: "#fff59d" }, { transform: "scale(1)" }], 250);
   money = now;
   set($("#units"), `${alive.length}/${B.stage.limit}`);
+  // 보스: 처음 나타날 때 화면이 잠깐 어두워지고 이름이 뜸. 이후 위쪽에 체력바
+  const boss = B.units.find(u => u.side === "enemy" && u.def.boss && u.hp > 0);
+  if (boss && !B.bossSeen) {
+    B.bossSeen = true; banner("보스 등장: " + boss.def.name);
+    $("#dim").animate([{ opacity: 0 }, { opacity: .6, offset: .2 }, { opacity: .6, offset: .7 }, { opacity: 0 }], 1500);
+  }
+  $("#bossbar").hidden = !boss;
+  if (boss) { $("#boss-name").textContent = boss.def.name; $("#boss-fill").style.width = Math.max(0, boss.hp / boss.max * 100) + "%"; }
   set($("#time"), clock(B.time));
   const up = B.upCost();
   set($("#wallet-level"), `지갑 Lv${B.walletLv}`);

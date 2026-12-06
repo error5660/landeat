@@ -59,7 +59,9 @@ const recentResets = (resets = [], now = Date.now()) => resets.filter(t => now -
 
 // 옛 버전(version 1) 게시본·초안을 현재 규칙에 맞춤: 새 적 추가, 도감 글, 시작 캐릭터·클리어 보상 캐릭터 제거, 보상 규칙
 function migrate(base, data) {
+  const v = data.version || 1;
   const byId = (list, id) => list.find(x => x.id === id);
+  if (v >= 2) return { ...data, version: base.version, stages: addStages(base, data) };
   const enemies = data.enemies.map(e => ({ ...Object.fromEntries(["desc", "ability", "look", "boss"].filter(k => byId(base.enemies, e.id)?.[k] !== undefined).map(k => [k, byId(base.enemies, e.id)[k]])), ...e }));
   for (const e of base.enemies) if (!byId(enemies, e.id)) enemies.push(structuredClone(e));
   const characters = data.characters.map(c => {
@@ -71,7 +73,16 @@ function migrate(base, data) {
     return out;
   });
   const stages = data.stages.map(s => { const b = byId(base.stages, s.id); return b ? { ...s, reward: structuredClone(b.reward), first: structuredClone(b.first) } : s; });
-  return { ...data, version: base.version, enemies, characters, stages };
+  return { ...data, version: base.version, enemies, characters, stages: addStages(base, { ...data, stages }) };
+}
+// 코드에 새로 생긴 스테이지를 게시본에 추가 (메인은 마지막 메인 스테이지 뒤, 나머지는 끝)
+function addStages(base, data) {
+  const stages = [...data.stages];
+  for (const s of base.stages) if (!stages.some(x => x.id === s.id)) {
+    const at = s.mode === "main" ? stages.map(x => x.mode).lastIndexOf("main") + 1 : stages.length;
+    stages.splice(at, 0, structuredClone(s));
+  }
+  return stages;
 }
 // 게시본·초안에 없는 설정값은 코드의 기본값으로 채움
 function withDefaults(base, data) {

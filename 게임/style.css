@@ -231,3 +231,6 @@ dialog ul { list-style: none; padding: 0; line-height: 1.8; margin-bottom: 10px;
 #reset-dialog label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
 @media (max-width: 640px) { #page-codex { grid-template-columns: 1fr; } }
 #who { display: inline-block; max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+#dim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 2; }
+#bossbar { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); width: min(60%, 420px); text-align: center; z-index: 2; text-shadow: 2px 2px 0 var(--ink); }
+#bossbar .meter { height: 12px; } #bossbar i { background: linear-gradient(#ff5252, #b71c1c); transition: none; }
