@@ -41,7 +41,7 @@ const make = (tag, className, ...children) => { const n = document.createElement
 const portrait = def => assets[def.image]?.src ? Object.assign(new Image(), { src: assets[def.image].src, className: "px", alt: "" }) : Art.img(Art.sprite(def.sprite, def.color));
 
 // 화면 전환: home | stages | deck | gacha | grow
-const TITLES = { home: "땅따먹기", stages: "전투", deck: "편성", gacha: "가차", grow: "성장" };
+const TITLES = { home: "땅따먹기", stages: "전투", deck: "편성", gacha: "가차", grow: "성장", codex: "적 도감" };
 let page = "home";
 const CHAPTERS = [["main", "메인 스토리", "castle", "순서대로 땅을 넓혀라"], ["explore", "지역 탐사", "cave", "진화 재료를 찾아라"], ["special", "특수 작전", "house", "특별한 전장"]];
 let chapter = null, focus = null;
@@ -94,7 +94,7 @@ function menu() {
     saveDeck();
   });
   fill("#skills", D.baseSkills, s => [Art.img(Art.icon(s.id)), make("b", "", s.name), make("small", "", `${s.uses}회`)], s => pick.skill === s.id, s => { pick.skill = s.id; saveDeck(); });
-  growthMenu();
+  growthMenu(); codexMenu();
   $("#res").textContent = `Lv${Growth.playerLevel(D, user)} · 보석 ${user.gems} · 경험치 ${user.xp} · 재료 ${user.mats}`;
   $("#count").textContent = `${pick.deck.length}/8`;
   $("#start").disabled = !pick.deck.length || !pick.stage;
@@ -180,6 +180,32 @@ function growthMenu() {
       ...(c.dup ? [buy("+강화", `중복 ${c.dup}`, c.plus >= D.config.growth.maxPlus, () => upgrade(() => Growth.usePlus(D, user, def.id), "+1!"), ""),
         buy("교환", `경험치 +${D.config.gacha.exchange[def.grade]}`, false, () => upgrade(() => Growth.exchange(D, user, def.id), "경험치!"), "")] : [])));
   hero.querySelector(".stage-box img").classList.add("portrait");
+}
+// ---- 적 도감 ----
+const MEZ = { push: "밀치기", stop: "정지", slow: "느려짐", weaken: "약화", disable: "불구" };
+let codexFocus = null;
+function codexMenu() {
+  const list = D.enemies.filter(e => !e.hidden);
+  if (!list.some(e => e.id === codexFocus)) codexFocus = list[0]?.id;
+  $("#codex-list").replaceChildren(...list.map(e => {
+    const b = make("button", "card" + (e.id === codexFocus ? " on" : ""), portrait(e), make("b", "", e.name));
+    b.onclick = () => { codexFocus = e.id; menu(); };
+    b.setAttribute("aria-pressed", e.id === codexFocus);
+    return b;
+  }));
+  const e = list.find(x => x.id === codexFocus);
+  if (!e) return $("#codex-view").replaceChildren();
+  const way = { single: "한 명", area: `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack;
+  const stats = [["체력", e.hp], ["공격력", e.atk], ["공격 방식", way], ["사거리", e.attack === "shell" || e.attack === "far" ? e.band.join("~") : e.range], ["공격 주기", e.interval + "초"], ["이동 속도", e.speed], ["처치 보상", e.bounty]];
+  const line = (title, text) => text ? make("div", "block", make("h3", "", title), make("p", "", text)) : "";
+  const extra = [...(e.mez || []).map(m => `${MEZ[m.type]} ${Math.round(m.chance * 100)}%`), ...(e.immune || []).map(t => `${MEZ[t]} 면역`)];
+  const tag = e.boss ? make("span", "grade", "보스") : "";
+  tag && (tag.style.background = "#b71c1c");
+  $("#codex-view").replaceChildren(
+    make("div", "", Object.assign(portrait(e), { className: "px portrait" })),
+    make("div", "info", make("h2", "", e.name, " ", tag), line("소개", e.desc),
+      make("div", "facts", ...stats.map(([k, v]) => make("span", "", make("em", "", k), String(v)))),
+      line("능력", e.ability), line("부가 효과·면역", extra.join(" · ")), line("외형", e.look)));
 }
 function bar(value, max) {
   const fill = make("i", "");
@@ -292,12 +318,12 @@ function loop(now) {
       if (B.result) play(D.config.sounds?.[B.result]);
       let got = "";
       if (B.result === "win") {
-        const id = B.stage.id, firstClear = !user.clears[id];
+        const id = B.stage.id, prior = user.clears[id] || 0;
         const before = D.characters.filter(c => Growth.owned(user, c));
-        user.clears[id] = (user.clears[id] || 0) + 1;
-        const r = Growth.reward(user, B.stage, firstClear), [progress, delta] = snapshot();
+        user.clears[id] = prior + 1;
+        const r = Growth.reward(D, user, B.stage, prior), [progress, delta] = snapshot();
         const fresh = D.characters.filter(c => Growth.owned(user, c) && !before.includes(c)).map(c => c.name);
-        got = `${fresh.length ? " 새 캐릭터: " + fresh.join(", ") + " ·" : ""} 보석 +${r.gems} · 경험치 +${r.xp}${r.mats ? " · 진화 재료 +" + r.mats : ""}`;
+        got = `${fresh.length ? " 새 캐릭터: " + fresh.join(", ") + " ·" : ""}${r.gems ? " 보석 +" + r.gems + " ·" : ""} 경험치 +${r.xp}${r.mats ? " · 진화 재료 +" + r.mats : ""}`;
         if (account) save(() => account.recordClear(id, progress, delta));
       }
       if (B.result) {
@@ -357,7 +383,7 @@ function enter(data) {
   // 열려 있는 마지막 스테이지를 기본 선택
   pick.stage = D.stages.filter(s => s.mode === "main" && isOpen(D.stages, s, user.clears)).pop().id;
   $("#who").textContent = PREVIEW ? "미리 해보기 (저장 안 됨)" : data.nickname || "시험 모드 (저장 안 됨)";
-  $("#logout").hidden = !account;
+  $("#logout").hidden = !account; $("#reset").hidden = !account || PREVIEW;
   $("#got").hidden = true;
   synced = Growth.state(user);
   $("#gate").hidden = true; $("#menu").hidden = false;
@@ -383,6 +409,37 @@ async function signedIn(u) {
 }
 $("#login").onclick = () => account.signIn().catch(e => $("#msg").textContent = "로그인 실패: " + (e.code || e.message));
 $("#logout").onclick = () => account.signOut();
+// ---- 계정 초기화: 되돌릴 수 없음, 24시간에 RESET_LIMIT번까지 ----
+function resetInfo() {
+  const recent = recentResets(user.resets), left = RESET_LIMIT - recent.length;
+  const wait = left > 0 ? 0 : Math.ceil((Math.min(...recent) + 864e5 - Date.now()) / 6e4);
+  return { recent, left, wait };
+}
+$("#reset").onclick = () => {
+  const { left, wait } = resetInfo();
+  $("#reset-text").textContent = left > 0
+    ? `캐릭터·레벨·재화·클리어 기록이 전부 사라지고 처음 상태로 돌아갑니다. 절대 되돌릴 수 없습니다. 24시간 동안 남은 초기화 횟수: ${left}번`
+    : `24시간 동안 ${RESET_LIMIT}번을 모두 썼습니다. 약 ${Math.floor(wait / 60)}시간 ${wait % 60}분 뒤에 다시 할 수 있습니다.`;
+  $("#reset-word").value = ""; $("#reset-word").hidden = $("#reset-go").hidden = left <= 0; $("#reset-ask").hidden = left <= 0;
+  $("#reset-go").disabled = true;
+  $("#reset-dialog").showModal();
+};
+$("#reset-word").oninput = () => $("#reset-go").disabled = $("#reset-word").value.trim() !== "초기화";
+$("#reset-go").onclick = async e => {
+  e.preventDefault();
+  const { recent, left } = resetInfo();
+  if (left <= 0 || $("#reset-word").value.trim() !== "초기화") return;
+  const resets = [...recent, Date.now()];
+  const data = { nickname: user.nickname, deck: D.characters.filter(c => c.start).map(c => c.id), skill: D.baseSkills[0].id, clears: {}, ...Growth.state({}) };
+  $("#reset-go").disabled = true;
+  pending.length = 0;
+  while (saving) await new Promise(r => setTimeout(r, 50));   // 진행 중인 저장이 끝난 뒤 덮어씀
+  try { await account.reset(data, resets); }
+  catch (err) { console.error(err); $("#reset-text").textContent = "초기화하지 못했습니다: " + (err.code || err.message); return; }
+  $("#reset-dialog").close();
+  enter({ ...data, resets });
+};
+$("#reset-cancel").onclick = () => $("#reset-dialog").close();
 $("#retry").onclick = () => location.reload();
 $("#nickform").onsubmit = async e => {
   e.preventDefault();

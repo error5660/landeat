@@ -32,8 +32,9 @@
         <button data-go="deck"><img class="px" data-icon="people" alt="">편성</button>
         <button data-go="gacha"><img class="px" data-icon="coin" alt="">가차</button>
         <button data-go="grow"><img class="px" data-icon="heal" alt="">성장</button>
+        <button data-go="codex"><img class="px" data-icon="stop" alt="">적 도감</button>
       </nav>
-      <p class="row center"><span id="who"></span><button id="logout" hidden>로그아웃</button><span id="saved" role="status"></span></p>
+      <p class="row center"><span id="who"></span><button id="logout" hidden>로그아웃</button><button id="reset" hidden>계정 초기화</button><span id="saved" role="status"></span></p>
     </section>
     <section id="page-stages" hidden>
       <div id="chapters"></div>
@@ -52,12 +53,22 @@
       <p id="odds" class="center"></p><p class="center"><button id="got" hidden>뽑은 캐릭터 상세 보기</button></p>
       <dialog id="detail" aria-label="뽑은 캐릭터"><ul id="results"></ul><form method="dialog"><button>닫기</button></form></dialog>
     </section>
+    <section id="page-codex" hidden>
+      <div id="codex-list" class="grid"></div>
+      <div id="codex-view"></div>
+    </section>
     <section id="page-grow" hidden>
       <div id="level" class="row"></div>
       <div id="hero"></div>
       <div id="roster"></div>
     </section>
   </main>
+  <dialog id="reset-dialog" aria-label="계정 초기화">
+    <h2>계정 초기화</h2>
+    <p id="reset-text"></p>
+    <label id="reset-ask">계속하려면 <b>초기화</b> 라고 입력하세요 <input id="reset-word" autocomplete="off"></label>
+    <div class="row center"><button id="reset-cancel">취소</button><button id="reset-go" class="primary" disabled>초기화</button></div>
+  </dialog>
 </div>
 <div id="battle" hidden>
   <div id="field">

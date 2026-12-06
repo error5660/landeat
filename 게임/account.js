@@ -47,15 +47,38 @@ async function createAccount(config) {
     adminSet: (uid, values) => fs.updateDoc(fs.doc(db, "users", uid), values),
     saveSettings: (deck, skill) => fs.updateDoc(me(), { deck, skill }),
     saveProgress: (progress, delta) => fs.updateDoc(me(), { ...progress, ...inc(delta) }),
+    // 계정 초기화: 닉네임만 남기고 문서를 통째로 새로 씀. resets = 초기화한 시각 목록 (하루 3번 제한 확인용)
+    reset: (data, resets) => fs.setDoc(me(), { ...data, resets }),
     // 클리어 횟수와 보상을 한 번에 저장
     recordClear: (id, progress, delta) => fs.updateDoc(me(), { ...progress, ...inc(delta), ["clears." + id]: fs.increment(1) }),
   };
 }
+// 하루(24시간) 안에 계정 초기화를 몇 번까지 허용할지
+const RESET_LIMIT = 3, DAY = 864e5;
+const recentResets = (resets = [], now = Date.now()) => resets.filter(t => now - t < DAY);
+
+// 옛 버전(version 1) 게시본·초안을 현재 규칙에 맞춤: 새 적 추가, 도감 글, 시작 캐릭터·클리어 보상 캐릭터 제거, 보상 규칙
+function migrate(base, data) {
+  const byId = (list, id) => list.find(x => x.id === id);
+  const enemies = data.enemies.map(e => ({ ...Object.fromEntries(["desc", "ability", "look", "boss"].filter(k => byId(base.enemies, e.id)?.[k] !== undefined).map(k => [k, byId(base.enemies, e.id)[k]])), ...e }));
+  for (const e of base.enemies) if (!byId(enemies, e.id)) enemies.push(structuredClone(e));
+  const characters = data.characters.map(c => {
+    const b = byId(base.characters, c.id), out = { ...c };
+    delete out.unlock; delete out.start;
+    if (b?.start) out.start = true;
+    // 외형을 바꾼 캐릭터는 새 그림으로
+    if (b && ["locke", "kimjang", "udej"].includes(c.id) && ["blade", "pot", "dino"].includes(c.sprite)) Object.assign(out, { sprite: b.sprite, color: b.color });
+    return out;
+  });
+  const stages = data.stages.map(s => { const b = byId(base.stages, s.id); return b ? { ...s, reward: structuredClone(b.reward), first: structuredClone(b.first) } : s; });
+  return { ...data, version: base.version, enemies, characters, stages };
+}
 // 게시본·초안에 없는 설정값은 코드의 기본값으로 채움
 function withDefaults(base, data) {
+  if ((data.version || 1) < base.version) data = migrate(base, data);
   // 그림 키가 생기기 전에 게시한 데이터는 같은 id 의 기본 그림을 사용
   const art = (key, list) => list.map(x => ({ [key]: base.characters.concat(base.enemies, base.stages).find(y => y.id === x.id)?.[key], ...x }));
   const out = { ...base, ...data, config: { ...base.config, ...data.config } };
   return { ...out, characters: art("sprite", out.characters), enemies: art("sprite", out.enemies), stages: art("bg", out.stages) };
 }
-if (typeof module !== "undefined") module.exports = { isOpen, NICK_RE };
+if (typeof module !== "undefined") module.exports = { isOpen, NICK_RE, RESET_LIMIT, recentResets, migrate, withDefaults };

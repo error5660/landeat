@@ -14,8 +14,9 @@ function validate(d) {
     if (!(u.hp > 0)) wrong.push("체력");
     if (!(u.interval > 0)) wrong.push("공격 주기");
     if (![u.atk, u.range, u.speed].every(n => n >= 0)) wrong.push("공격력·사거리·이동 속도");
-    if (u.attack === "far" && !(u.band?.[0] <= u.band?.[1])) wrong.push("원거리 구간");
-    if (u.attack === "area" && !(u.splash > 0)) wrong.push("범위 반경");
+    if ((u.attack === "far" || u.attack === "shell") && !(u.band?.[0] <= u.band?.[1])) wrong.push("원거리 구간");
+    if ((u.attack === "area" || u.attack === "shell") && !(u.splash > 0)) wrong.push("범위 반경");
+    if (u.split && !d.enemies.some(e => e.id === u.split.into)) wrong.push("분열 대상");
     if ("grade" in u && !(u.cost >= 0 && u.cooldown >= 0)) wrong.push("생산 비용·재생산 대기");
     if (wrong.length) bad.push(`${u.name || u.id}: ${wrong.join(", ")} 확인`);
   }
@@ -24,6 +25,7 @@ function validate(d) {
   if (d.stages.find(s => s.mode === "main") === undefined) bad.push("메인 스토리 스테이지가 하나 이상 필요");
   for (const s of d.stages) {
     if (!(s.baseHp > 0 && s.limit >= 1 && s.reward)) bad.push(`${s.name}: 적 기지 체력·출격 제한·보상 확인`);
+    if (s.reward?.xpMin > s.reward?.xp) bad.push(`${s.name}: 경험치 최소가 최대보다 큼`);
     if (s.waves.some(w => !d.enemies.some(e => e.id === w.enemy) || !(w.count >= 1 && w.count <= 500 && w.at >= 0 && w.every >= 0))) bad.push(`${s.name}: 적 출현 설정 확인`);
   }
   return bad;
@@ -137,22 +139,37 @@ if (typeof document !== "undefined") {
       bar(button("+ 능력 추가", () => { (u.mez ||= []).push({ type: "stop", chance: .3, duration: 2, value: .5 }); changed(); })));
   }
 
+  // 적 특수 능력: 켜고 끌 수 있는 묶음 (없으면 그 능력이 없는 적)
+  function specials(u) {
+    const kinds = [
+      ["split", "분열 (처치되면 작은 적으로 나뉨)", { into: u.id, count: 2 }, o => [field(o, "into", "분열해서 나올 적", "text", D.enemies.map(e => [e.id, e.name])), field(o, "count", "마릿수")]],
+      ["burrow", "땅굴 이동", { every: 12, time: 2.5, speed: u.speed * 2, ready: 0.7 }, o => [field(o, "every", "사용 간격(초)"), field(o, "time", "땅속 시간(초)"), field(o, "speed", "땅속 이동 속도"), field(o, "ready", "나온 뒤 준비(초)")]],
+      ["heal", "치료 (주변 동료)", { every: 7, radius: 130, count: 3, rate: 0.06 }, o => [field(o, "every", "치료 간격(초)"), field(o, "radius", "범위 반경"), field(o, "count", "최대 마릿수 (1~이 값 무작위)"), field(o, "rate", "최대 체력 대비 회복 (0.06=6%)")]],
+      ["shell", "포격 조준 시간", { delay: 1.2 }, o => [field(o, "delay", "착탄 표시 시간(초)")]],
+      ["smash", "강타 (n번째 공격 대신)", { every: 3, mult: 1.6, radius: 130, push: 70, delay: 1 }, o => [field(o, "every", "일반 공격 몇 번마다"), field(o, "mult", "공격력 배수"), field(o, "radius", "범위 반경"), field(o, "push", "밀치는 거리"), field(o, "delay", "준비 시간(초)")]],
+    ];
+    return kinds.filter(([k]) => k !== "shell" || u.attack === "shell").map(([key, title, start, fields]) => group(title, ...(u[key]
+      ? [...fields(u[key]), bar(button("이 능력 없애기", () => { delete u[key]; changed(); }, "danger"))]
+      : [bar(button("+ 이 능력 주기", () => { u[key] = start; changed(); }))])));
+  }
+
   function unitForm(u, isEnemy) {
-    const basic = group("기본 정보", field(u, "name", "이름", "text"), field(u, "desc", "설명", "area"), field(u, "color", "색 (그림이 없을 때)", "color"),
+    const basic = group("기본 정보", field(u, "name", "이름", "text"), field(u, "desc", isEnemy ? "소개 (도감에 나옴)" : "설명", "area"), field(u, "color", "색 (그림이 없을 때)", "color"),
       field(u, "size", "크기 배수 (비우면 1)"), asset(u, "image", "올린 그림 (있으면 우선)", "image"), asset(u, "sound", "공격 소리", "audio"));
-    if (isEnemy) basic.append(field(u, "bounty", "처치 보상 자원"));
+    if (isEnemy) basic.append(field(u, "bounty", "처치 보상 자원"), field(u, "boss", "보스 (치료 대상 제외)", "checkbox"), field(u, "hidden", "도감에 숨김", "checkbox"));
     else basic.append(field(u, "grade", "등급", "text", GRADES.map(g => [g, g])), field(u, "role", "역할", "text"), field(u, "start", "처음부터 보유", "checkbox"),
-      field(u, "unlock", "이 스테이지를 깨면 획득", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]),
+      field(u, "unlock", "이 스테이지를 처음 깨면 획득 (지금은 쓰지 않음)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]),
       field(u, "cost", "생산 비용"), field(u, "cooldown", "재생산 대기(초)"));
     const battle = group("전투 능력", field(u, "hp", "체력"), field(u, "atk", "공격력"), field(u, "speed", "이동 속도"), field(u, "interval", "공격 주기(초, 작을수록 빠름)"),
-      field(u, "range", "사거리"), field(u, "attack", "공격 방식", "text", [["single", "한 명"], ["area", "대상 주변 범위"], ["far", "원거리 구간 전부"]]));
-    if (u.attack === "area") battle.append(field(u, "splash", "범위 반경"));
-    if (u.attack === "far") { u.band ||= [100, u.range]; battle.append(field(u.band, 0, "구간 시작 거리"), field(u.band, 1, "구간 끝 거리")); }
+      field(u, "range", "사거리"), field(u, "attack", "공격 방식", "text", [["single", "한 명"], ["area", "대상 주변 범위"], ["far", "원거리 구간 전부"], ...(isEnemy ? [["shell", "포격 (아군 밀집 지점)"]] : [])]));
+    if (u.attack === "area" || u.attack === "shell") battle.append(field(u, "splash", "범위 반경"));
+    if (u.attack === "far" || u.attack === "shell") { u.band ||= [100, u.range]; battle.append(field(u.band, 0, "구간 시작 거리"), field(u.band, 1, "구간 끝 거리")); }
     u.mez ||= [];
     const out = [preview(u), basic,
       picker(u, "sprite", "기본 도트 그림 (그림을 올리면 올린 그림이 우선)", Object.entries(Art.SPRITES), k => Art.img(Art.sprite(k, u.color || "#888888"))),
       battle, mezEditor(u)];
     if (isEnemy) {
+      out.push(group("도감 글", field(u, "ability", "능력 설명", "area"), field(u, "look", "외형", "area")), ...specials(u));
       out.push(group("면역", ...Object.entries(MEZ_NAMES).map(([type, name]) => {
         const box = make("input", { type: "checkbox", checked: (u.immune || []).includes(type) });
         box.onchange = () => { u.immune = box.checked ? [...(u.immune || []), type] : u.immune.filter(t => t !== type); keep(); };
@@ -177,7 +194,7 @@ if (typeof document !== "undefined") {
     const m = r.mats || { chance: 0, count: 0 };
     const mats = [field(m, "chance", "진화 재료 확률 (0~1)"), field(m, "count", "진화 재료 개수")];
     mats.forEach(f => f.addEventListener("change", () => { r.mats = { chance: m.chance || 0, count: m.count || 0 }; keep(); }));
-    return [field(r, "gems", "보석"), field(r, "xp", "경험치"), field(r, "playerXp", "플레이어 경험치"), ...mats];
+    return [field(r, "gems", "보석"), field(r, "xpMin", "경험치 최소 (비우면 고정)"), field(r, "xp", "경험치 (최대)"), field(r, "playerXp", "플레이어 경험치"), ...mats];
   }
 
   function stageForm(s) {
@@ -199,7 +216,7 @@ if (typeof document !== "undefined") {
         button("삭제", () => { s.waves.splice(i, 1); changed(); }, "danger"))),
         bar(button("+ 적 출현 추가", () => { s.waves.push({ enemy: D.enemies[0].id, at: 5, count: 5, every: 5 }); changed(); })),
         make("p", { className: "wide", textContent: "'적 기지 %이하'를 넣으면, 그 조건이 된 뒤부터 '첫 등장' 초를 셉니다." })),
-      group("매번 받는 보상", ...rewardFields(s.reward)),
+      group("매번 받는 보상 (같은 스테이지를 또 깰수록 경험치가 줄어듦: 게임 수치 > 반복 보상)", ...rewardFields(s.reward)),
       group("첫 클리어 추가 보상", ...rewardFields(s.first)),
     ];
   }
@@ -208,7 +225,7 @@ if (typeof document !== "undefined") {
     levels: "단계 수", maxPerLevel: "단계당 최대치", regenPerLevel: "단계당 충전", upCost: "강화 비용", upCostPerLevel: "단계당 비용 증가", growth: "성장", maxLevel: "최대 레벨",
     maxPlus: "최대 +레벨", plusRate: "+1당 증가율", cost: "비용", costPerLevel: "레벨당 비용 증가", segments: "성장 구간", upTo: "이 레벨까지", rate: "레벨당 증가율",
     evolution: "진화", forms: "형태", lv: "필요 레벨", mats: "필요 재료", hpMult: "체력 배수", atkMult: "공격 배수", gacha: "가차", rates: "등급별 확률(%)", exchange: "중복 교환 경험치",
-    player: "플레이어", xpPerLevel: "레벨당 필요 경험치", xpPerCharLevel: "캐릭터 레벨업당 경험치", caps: "레벨 제한표 (1번=플레이어 레벨, 2번=캐릭터 제한)", power: "영구 파워업", add: "단계당 증가" };
+    player: "플레이어", xpPerLevel: "레벨당 필요 경험치", xpPerCharLevel: "캐릭터 레벨업당 경험치", caps: "레벨 제한표 (1번=플레이어 레벨, 2번=캐릭터 제한)", power: "영구 파워업", add: "단계당 증가", repeat: "반복 보상", decay: "클리어 1회당 경험치 감소율 (0.08=8%)", min: "최소 배수 (0.3=30%)" };
   // 숫자 설정은 구조를 따라 입력칸을 만듦
   function tree(obj, title) {
     const g = group(title);
@@ -221,7 +238,7 @@ if (typeof document !== "undefined") {
   }
 
   const blank = {
-    stages: () => ({ name: "새 스테이지", mode: "main", baseHp: 2000, limit: 10, reward: { gems: 50, xp: 100, playerXp: 100 }, waves: [] }),
+    stages: () => ({ name: "새 스테이지", mode: "main", baseHp: 2000, limit: 10, reward: { xpMin: 50, xp: 150, playerXp: 100 }, first: { gems: 10 }, waves: [] }),
     characters: () => ({ name: "새 캐릭터", grade: "희귀", role: "", color: "#888888", cost: 100, cooldown: 5, hp: 300, atk: 30, range: 40, interval: 1.5, speed: 40, attack: "single", mez: [] }),
     enemies: () => ({ name: "새 적", color: "#888888", hp: 300, atk: 30, range: 40, interval: 1.5, speed: 40, bounty: 30, attack: "single", mez: [], immune: [] }),
   };
@@ -267,7 +284,7 @@ if (typeof document !== "undefined") {
       group(u.nickname || "(이름 없음)", ...lines(`보석 ${u.gems ?? 300} · 경험치 ${u.xp || 0} · 진화 재료 ${u.mats || 0} · 플레이어 경험치 ${u.playerXp || 0}`, `uid: ${u.uid}`)),
       group("재화 지급·회수", input("gems", "보석"), input("xp", "경험치"), input("mats", "진화 재료"), bar(button("지급", () => change(1), "main"), button("회수", () => change(-1), "danger"))),
       group("캐릭터", ...lines(...Object.entries(u.chars || {}).map(([id, c]) => `${name(D.characters, id)} Lv${c.lv || 1}+${c.plus || 0} · ${c.form || 1}형태 · 중복 ${c.dup || 0}${c.own ? " · 가차 획득" : ""}`), "시작·클리어 보상 캐릭터는 자동 보유")),
-      group("진행", ...lines(...Object.entries(u.clears || {}).map(([id, n]) => `${name(D.stages, id)}: ${n}회 클리어`), `출전 덱: ${(u.deck || []).map(id => name(D.characters, id)).join(", ")}`)),
+      group("진행", ...lines(...Object.entries(u.clears || {}).map(([id, n]) => `${name(D.stages, id)}: ${n}회 클리어`), `출전 덱: ${(u.deck || []).map(id => name(D.characters, id)).join(", ")}`, `계정 초기화 기록: ${(u.resets || []).length}번 (24시간 안: ${recentResets(u.resets).length}번)`)),
     ];
   }
 

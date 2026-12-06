@@ -100,15 +100,18 @@ const Growth = (() => {
     u.xp -= cost; u.power[key]++;
     return true;
   }
-  // first=첫 클리어면 stage.first 보상을 더함
-  function reward(u, stage, first, rand = Math.random) {
-    const got = { xp: 0, gems: 0, playerXp: 0, mats: 0 };
+  // prior=이 스테이지를 이미 깬 횟수. 0이면 첫 클리어(stage.first 도 받음). 반복할수록 경험치 보상이 줄어듦
+  // 경험치는 xpMin~xp 사이 무작위 (xpMin 이 없으면 고정)
+  function reward(D, u, stage, prior, rand = Math.random) {
+    const got = { xp: 0, gems: 0, playerXp: 0, mats: 0 }, first = prior === 0;
+    const rep = D.config.repeat || { decay: 0, min: 1 }, k = first ? 1 : Math.max(rep.min, 1 - rep.decay * prior);
     for (const r of [stage.reward, first && stage.first]) {
       if (!r) continue;
-      for (const k of ["xp", "gems", "playerXp"]) got[k] += r[k] || 0;
+      const xp = r.xpMin < r.xp ? r.xpMin + Math.floor(rand() * (r.xp - r.xpMin + 1)) : r.xp || 0;
+      got.xp += Math.round(xp * k); got.playerXp += Math.round((r.playerXp || 0) * k); got.gems += r.gems || 0;
       if (r.mats && rand() < r.mats.chance) got.mats += r.mats.count;
     }
-    for (const k in got) u[k] += got[k];
+    for (const key in got) u[key] += got[key];
     return got;
   }
   return { state, owned, pull, exchange, char, playerLevel, levelCap, mult, grown, battleData, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };

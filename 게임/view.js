@@ -32,7 +32,7 @@ const View = (() => {
     const dt = Math.max(0, B.time - lastTime), t = B.time;   // 일시정지하면 애니메이션도 멈춤
     lastTime = B.time;
     const ground = h - Math.max(26, Math.round(h * .18)), pad = 34;
-    const X = x => Math.round(pad + x / battle.fieldWidth * (w - pad * 2));
+    const X = x => Math.round(pad + x / battle.fieldWidth * (w - pad * 2)), sc = (w - pad * 2) / battle.fieldWidth;
     const rect = (x, y, wd, ht, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(wd), Math.round(ht)); };
     shake = Math.max(0, shake - dt);
     g.setTransform(1, 0, 0, 1, shake ? (Math.floor(t * 45) % 2 ? 2 : -2) : 0, 0);
@@ -75,6 +75,13 @@ const View = (() => {
       number(g, Math.max(0, Math.ceil(s.b.hp)), bx + 22, by + 8);
     });
 
+    // 포격·강타 예고 범위: 시간이 지날수록 진해짐
+    for (const u of B.units) if (u.charge) {
+      const c = u.charge, q = 1 - c.t / c.max, cx = X(c.x), rx = c.r * sc;
+      g.fillStyle = `rgba(255, 23, 68, ${.15 + q * .35})`; g.beginPath(); g.ellipse(cx, ground + 6, rx, rx * .28, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = Math.floor(c.t * 10) % 2 ? "#fff" : "#ff1744"; g.lineWidth = 1; g.stroke();
+      g.fillStyle = "#ff1744"; g.fillRect(cx - 1, ground - 2, 2, 8);
+    }
     // 유닛
     const alive = new Set(B.units);
     for (const [u, s] of seen) if (!alive.has(u)) {
@@ -85,6 +92,7 @@ const View = (() => {
       let s = seen.get(u);
       if (!s) seen.set(u, s = { x: u.x, hp: u.hp, cd: u.cd, move: 0, attack: 0, hit: 0, push: 0, i: seen.size });
       if (!s.born) { s.born = true; if (u.side === "enemy" && (u.def.size || 1) >= 1.5) { shake = .5; parts.push({ type: "warn", t: 1.2, max: 1.2 }); } else parts.push({ type: "puff", x: X(u.x), y: ground - 8, t: .3, max: .3 }); }
+      if (!!u.burrow !== !!s.under) { s.under = !!u.burrow; for (let n = -2; n <= 2; n++) parts.push({ type: "dust", x: X(u.x) + n * 4, y: ground + 3, t: .35, max: .35 }); }
       const moved = (u.x - s.x) * u.dir;
       if (moved > 0) s.move = .12;
       if (moved < -5) { s.push = .3; parts.push({ type: "puff", x: X(s.x), y: ground - 8, t: .3, max: .3 }); }
@@ -110,6 +118,11 @@ const View = (() => {
       if (s.push) dy = -Math.round(Math.sin(s.push / .3 * Math.PI) * 5);
       const sx = X(u.x) + dx, sy = ground + 3 + (s.i % 3) * 3 + dy;
       Object.assign(s, { sx, sy, img, size });
+      if (u.burrow) {   // 땅속: 흙더미만 보임
+        const j = Math.floor(t * 12) % 2;
+        rect(sx - 8, sy - 3, 16, 4, "#5d4037"); rect(sx - 5, sy - 5 - j, 10, 3, "#8d6e63"); rect(sx - 2, sy - 7 - j, 4, 2, "#a1887f");
+        return;
+      }
       rect(sx - size * .3, ground + 3 + (s.i % 3) * 3 - 1, size * .6, 2, "#00000050");
       // 아군/적 구분: 발밑 색 띠
       rect(sx - size * .25, ground + 4 + (s.i % 3) * 3, size * .5, 1, u.side === "ally" ? "#40c4ff" : "#ff5252");
@@ -133,6 +146,8 @@ const View = (() => {
 
     // 공격 이펙트: battle.fx 를 처음 본 순간 도트 효과로 바꿈
     for (const f of B.fx) if (!fxSeen.has(f)) {
+      if (f.kind === "boom") { shake = .4; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
+      if (f.kind === "heal") { parts.push({ type: "heal", x: X(f.to), t: .5, max: .5 }); continue; }
       if (f.t > .3) shake = .25;
       if (f.t > .3) parts.push({ type: "wave", from: X(f.from), to: X(f.to), color: f.color, y: ground - 12, t: .45, max: .45 });
       else {
@@ -148,6 +163,11 @@ const View = (() => {
       else if (p.type === "shot") { const x = p.from + (p.to - p.from) * q; rect(x - 3, p.y, 6, 3, p.color); rect(x - 1, p.y + 1, 2, 1, "#fff"); }
       else if (p.type === "puff") for (let n = -1; n <= 1; n++) rect(p.x + n * (3 + q * 8), p.y + 6 - q * 5 + n, 4 - q * 2, 4 - q * 2, "#ffffffcc");
       else if (p.type === "wave") { const x = p.from + (p.to - p.from) * q; rect(x - 2, p.y - 12, 4, 24, p.color); rect(x - 8 * Math.sign(p.to - p.from), p.y - 8, 2, 16, "#ffffffaa"); rect(Math.min(p.from, x), p.y + 12, Math.abs(x - p.from), 2, p.color); }
+      else if (p.type === "boom") {
+        g.fillStyle = `rgba(255, 255, 255, ${(1 - q) * .6})`; g.beginPath(); g.ellipse(p.x, ground + 6, p.r * (.4 + q * .6), p.r * .28 * (.4 + q * .6), 0, 0, Math.PI * 2); g.fill();
+        for (let n = 0; n < 16; n++) { const a = n / 16 * Math.PI * 2; rect(p.x + Math.cos(a) * p.r * q, ground + 6 + Math.sin(a) * p.r * .28 * q - q * 14, 4 - q * 2, 4 - q * 2, n % 2 ? p.color : "#ffd54f"); }
+      }
+      else if (p.type === "heal") { const y = ground - 14 - q * 18; rect(p.x - 1, y - 3, 3, 9, "#69f0ae"); rect(p.x - 4, y, 9, 3, "#69f0ae"); rect(p.x, y - 2, 1, 7, "#fff"); }
       else if (p.type === "damage") number(g, p.n, p.x, p.y - q * 14);
       else if (p.type === "coin") { g.drawImage(Art.icon("coin"), p.x - 14, p.y - q * 18 - 2); number(g, p.n, p.x + 4, p.y - q * 18); }
       else if (p.type === "bit") rect(p.x + p.vx * q, p.y - 34 * q + 60 * q * q, 3, 3, p.color);

@@ -22,9 +22,10 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
   const regen = () => C.wallet.regen + C.wallet.regenPerLevel * (B.walletLv - 1);
   const upCost = () => B.walletLv >= C.wallet.levels ? null : C.wallet.upCost + C.wallet.upCostPerLevel * (B.walletLv - 1);
 
-  function addUnit(def, side, hpMult = 1, atkMult = 1) {
-    const u = { def, side, dir: side === "ally" ? -1 : 1, x: side === "ally" ? C.field - 20 : 20,
-      hp: def.hp * hpMult, max: def.hp * hpMult, atk: def.atk * atkMult, cd: 0, st: {} };
+  function addUnit(def, side, hpMult = 1, atkMult = 1, x) {
+    const u = { def, side, dir: side === "ally" ? -1 : 1, x: x ?? (side === "ally" ? C.field - 20 : 20),
+      hp: def.hp * hpMult, max: def.hp * hpMult, atk: def.atk * atkMult, cd: 0, st: {},
+      atkCount: 0, burrow: 0, burrowCd: def.burrow?.every || 0, healCd: def.heal?.every || 0, charge: null };
     B.units.push(u);
     return u;
   }
@@ -41,6 +42,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     }
   }
   function hit(src, target, dmg) {
+    if (target.burrow) return;                        // 땅속은 아무것도 닿지 않음
     target.hp -= dmg;
     applyMez(src, target);
   }
@@ -49,7 +51,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
   const damage = u => u.atk * (u.st.weaken ? 1 - u.st.weaken.v : 1);
 
   function attack(u) {
-    const foes = B.units.filter(f => f.side !== u.side && f.hp > 0);
+    const foes = B.units.filter(f => f.side !== u.side && f.hp > 0 && !f.burrow);
     const base = u.side === "ally" ? B.enemy : B.ally;
     const far = u.def.attack === "far";
     const [lo, hi] = far ? u.def.band : [-30, u.def.range];
@@ -67,6 +69,57 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     if (hitBase) base.hp -= dmg;
     B.fx.push({ from: u.x, to: cx, t: 0.15, color: u.def.color, sound: u.def.sound });
     return true;
+  }
+
+  // ---- 적 특수 능력 ----
+  const foesOf = u => B.units.filter(f => f.side !== u.side && f.hp > 0 && !f.burrow);
+  const baseOf = u => u.side === "ally" ? B.enemy : B.ally;
+  // 땅굴에서 나옴: 아군 최전방(적 기지에 가장 가까운 아군) 바로 뒤
+  function emerge(u) {
+    const front = allies().reduce((a, f) => !a || f.x < a.x ? f : a, null);
+    if (front) u.x = clamp(Math.max(u.x, front.x + 60));
+    u.burrow = 0; u.burrowCd = u.def.burrow.every; u.cd = Math.max(u.cd, u.def.burrow.ready);
+  }
+  // 치료: 체력이 깎인 동료 중 체력이 낮은 순서로 1~count 마리
+  function heal(u) {
+    const h = u.def.heal;
+    const hurt = B.units.filter(f => f.side === u.side && f !== u && f.hp > 0 && f.hp < f.max && !f.def.boss && Math.abs(f.x - u.x) <= h.radius).sort((a, b) => a.hp - b.hp);
+    const picks = hurt.slice(0, 1 + Math.floor(rand() * h.count));
+    for (const f of picks) { f.hp = Math.min(f.max, f.hp + f.max * h.rate); B.fx.push({ kind: "heal", from: u.x, to: f.x, t: 0.5, color: "#69f0ae" }); }
+    return picks.length > 0;
+  }
+  // 포격 조준: 구간 안에서 아군이 가장 많이 모인 지점 (없으면 구간 안의 기지)
+  function aim(u) {
+    const [lo, hi] = u.def.band, foes = foesOf(u).filter(f => dist(u, f) >= lo && dist(u, f) <= hi);
+    if (foes.length) {
+      const crowd = f => foes.filter(o => Math.abs(o.x - f.x) <= u.def.splash).length;
+      return foes.reduce((best, f) => crowd(f) > crowd(best) || (crowd(f) === crowd(best) && dist(u, f) < dist(u, best)) ? f : best).x;
+    }
+    const base = baseOf(u);
+    return dist(u, base) >= lo && dist(u, base) <= hi ? base.x : null;
+  }
+  // 강타 조준: 가장 가까운 상대 (없으면 사거리 안의 기지)
+  function nearest(u) {
+    const t = foesOf(u).filter(f => dist(u, f) >= -30 && dist(u, f) <= u.def.range).sort((a, b) => dist(u, a) - dist(u, b))[0];
+    return t ? t.x : dist(u, baseOf(u)) <= u.def.range ? baseOf(u).x : null;
+  }
+  function act(u) {
+    const d = u.def;
+    if (d.attack === "shell") { const x = aim(u); if (x !== null) u.charge = { kind: "shell", x, t: d.shell.delay, max: d.shell.delay, r: d.splash }; return; }
+    if (d.smash && u.atkCount >= d.smash.every) {
+      const x = nearest(u);
+      if (x !== null) { u.charge = { kind: "smash", x, t: d.smash.delay, max: d.smash.delay, r: d.smash.radius }; u.atkCount = 0; }
+      return;
+    }
+    if (attack(u)) { u.cd = d.interval; u.atkCount++; }
+  }
+  function release(u) {
+    const c = u.charge, s = u.def.smash, base = baseOf(u), foes = foesOf(u).filter(f => Math.abs(f.x - c.x) <= c.r);
+    u.charge = null; u.cd = u.def.interval;
+    const dmg = damage(u) * (c.kind === "smash" ? s.mult : 1);
+    for (const f of foes) { hit(u, f, dmg); if (c.kind === "smash" && !(f.def.immune || []).includes("push")) push(f, s.push); }
+    if (Math.abs(base.x - c.x) <= c.r) base.hp -= dmg;
+    B.fx.push({ kind: "boom", x: c.x, r: c.r, from: c.x, to: c.x, t: 0.4, color: u.def.color });
   }
 
   B.walletMax = walletMax; B.upCost = upCost; B.addUnit = addUnit; B.hit = hit; B.attack = attack;
@@ -98,7 +151,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     if (B.result || !a || s.activeCd > 0 || !users.length) return false;
     for (const u of users) {
       const front = u.x + u.dir * Math.min(u.def.range, a.radius);
-      B.units.filter(f => f.side === "enemy" && Math.abs(f.x - front) <= a.radius).forEach(f => hit(u, f, damage(u) * a.mult));
+      B.units.filter(f => f.side === "enemy" && !f.burrow && Math.abs(f.x - front) <= a.radius).forEach(f => hit(u, f, damage(u) * a.mult));
       B.fx.push({ from: u.x, to: front, t: 0.4, color: "#fff" });
     }
     s.activeCd = a.cooldown;
@@ -107,7 +160,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
   B.useSkill = () => {
     if (B.result || B.skillCd > 0 || B.skillUses <= 0) return false;
     B.skillUses--; B.skillCd = skill.cooldown;
-    const near = B.units.filter(u => u.side === "enemy" && C.field - u.x <= skill.range);
+    const near = B.units.filter(u => u.side === "enemy" && !u.burrow && C.field - u.x <= skill.range);
     if (skill.id === "shock") near.forEach(u => push(u, skill.power));
     if (skill.id === "zap") near.forEach(u => { u.hp -= skill.power; });
     if (skill.id === "heal") allies().forEach(u => { u.hp = Math.min(u.max, u.hp + skill.power); });
@@ -132,27 +185,46 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     for (const u of B.units) {
       if (u.hp <= 0) continue;
       const stopped = !!u.st.stop;
+      if (u.charge && (stopped || (u.charge.kind === "shell" && u.st.disable))) { u.charge = null; u.cd = u.def.interval; }   // 조준 중 정지·불구면 취소
       for (const k in u.st) if ((u.st[k].t -= dt) <= 0) delete u.st[k];
+      if (u.burrow) {                                   // 땅속 이동 (공격 불가)
+        u.x = clamp(u.x + u.dir * u.def.burrow.speed * dt);
+        if ((u.burrow -= dt) <= 0) emerge(u);
+        continue;
+      }
       if (stopped) continue;
+      if (u.def.burrow) {
+        u.burrowCd -= dt;
+        if (u.burrowCd <= 0 && !u.st.disable && allies().length) { u.burrow = u.def.burrow.time; continue; }
+      }
+      if (u.def.heal) {
+        u.healCd -= dt;
+        if (u.healCd <= 0 && !u.st.disable && heal(u)) u.healCd = u.def.heal.every;   // 대상이 없으면 다음 프레임에 다시 찾음
+      }
+      if (u.charge) { if ((u.charge.t -= dt) <= 0) release(u); continue; }   // 조준·준비 중에는 제자리
       const rate = u.side === "ally" && B.boost > 0 ? skill.power : 1;
       u.cd = Math.max(0, u.cd - dt * rate);
       const foeBase = u.side === "ally" ? B.enemy : B.ally;
       // 사거리 안에 상대가 있으면 멈추고 공격, 없으면 전진
-      const reach = u.def.attack === "far" ? u.def.band : [-30, u.def.range];
-      const engaged = [foeBase, ...B.units.filter(f => f.side !== u.side && f.hp > 0)]
-        .some(t => dist(u, t) >= reach[0] && dist(u, t) <= reach[1]);
-      if (engaged) { if (u.cd <= 0 && attack(u)) u.cd = u.def.interval; }
+      const reach = u.def.attack === "far" || u.def.attack === "shell" ? u.def.band : [-30, u.def.range];
+      const engaged = [foeBase, ...foesOf(u)].some(t => dist(u, t) >= reach[0] && dist(u, t) <= reach[1]);
+      if (engaged) { if (u.cd <= 0) act(u); }
       // far 유닛은 구간보다 가까운 적에게 막히면 전진하지 않음
-      else if (!B.units.some(f => f.side !== u.side && f.hp > 0 && dist(u, f) >= -30 && dist(u, f) <= 30)) {
+      else if (!foesOf(u).some(f => dist(u, f) >= -30 && dist(u, f) <= 30)) {
         const slow = u.st.slow ? 1 - u.st.slow.v : 1;
         u.x = clamp(u.x + u.dir * u.def.speed * slow * rate * dt);
       }
     }
+    const split = [];
     B.units = B.units.filter(u => {
       if (u.hp > 0) return true;
-      if (u.side === "enemy") B.money = Math.min(walletMax(), B.money + u.def.bounty);
+      if (u.side === "enemy") { B.money = Math.min(walletMax(), B.money + u.def.bounty); if (u.def.split) split.push(u); }
       return false;
     });
+    for (const u of split) {                            // 분열: 처치된 자리에서 즉시 새 개체 (분열체는 다시 분열하지 않음)
+      const into = data.enemies.find(e => e.id === u.def.split.into);
+      for (let i = 0; i < u.def.split.count; i++) addUnit(into, "enemy", 1, 1, clamp(u.x + (i % 2 ? 10 : -10)));
+    }
     B.fx = B.fx.filter(f => (f.t -= dt) > 0);
     if (B.ally.hp <= 0) { B.ally.hp = 0; B.result = "lose"; }
     else if (B.enemy.hp <= B.enemy.max * 0.01) B.result = "win";
