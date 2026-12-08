@@ -70,9 +70,14 @@
       <p class="row center"><button data-go="deck">편성 바꾸기</button><button id="start" class="primary">전투 시작</button></p>
       </div>
     </section>
-    <section id="page-deck" hidden>
-      <h2>출전 덱 <span id="count"></span></h2><div id="slots"></div><div id="deck-filter" class="filter"></div><div class="grid" id="chars"></div>
-      <h2>기지 기술</h2><div class="grid" id="skills"></div>
+    <section id="page-deck" class="split" hidden>
+      <div class="pane"><div id="deck-filter" class="filter"></div><div class="units" id="chars"></div></div>
+      <aside class="side">
+        <h2 class="side-title">출전 덱 <span id="count"></span></h2>
+        <div id="slots"></div>
+        <p class="hint">카드를 누르면 덱에 넣고, 한 번 더 누르면 빼요.</p>
+        <h2 class="side-title">기지 기술</h2><div id="skills"></div>
+      </aside>
     </section>
     <section id="page-gacha" hidden>
       <div id="g-tabs" class="row center"></div>
@@ -86,17 +91,17 @@
       <p class="center"><button id="got" hidden>뽑은 캐릭터 상세 보기</button></p>
       <dialog id="detail" aria-label="뽑은 캐릭터"><ul id="results"></ul><form method="dialog"><button>닫기</button></form></dialog>
     </section>
-    <section id="page-codex" hidden>
-      <div id="codex-tabs" class="row"><button data-tab="ally">아군</button><button data-tab="enemy">적</button></div>
-      <div id="codex-filter" class="filter"></div>
-      <div id="codex-list" class="grid"></div>
-      <div id="codex-view"></div>
+    <section id="page-codex" class="split" hidden>
+      <div class="pane">
+        <div id="codex-tabs" class="row"><button data-tab="ally">아군</button><button data-tab="enemy">적</button></div>
+        <div id="codex-filter" class="filter"></div>
+        <div id="codex-list" class="units"></div>
+      </div>
+      <aside class="side" id="codex-view"></aside>
     </section>
-    <section id="page-grow" hidden>
-      <div id="level" class="row"></div>
-      <div id="hero"></div>
-      <div id="grow-filter" class="filter"></div>
-      <div id="roster"></div>
+    <section id="page-grow" class="split" hidden>
+      <div class="pane"><div id="level" class="row"></div><div id="grow-filter" class="filter"></div><div id="roster" class="units"></div></div>
+      <aside class="side" id="hero"></aside>
     </section>
   </main>
   <dialog id="settings-dialog" aria-label="설정">

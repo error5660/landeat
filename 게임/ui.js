@@ -88,13 +88,19 @@ function menu() {
   $("#desc").textContent = D.stages.find(s => s.id === pick.stage)?.desc || "";
   const mine = D.characters.filter(c => Growth.owned(user, c));
   pick.deck = pick.deck.filter(id => mine.some(c => c.id === id));
-  fill("#chars", sorted("#deck-filter", mine), c => [portrait(c), make("b", "", c.name), make("small", "", `${c.role} · ${c.cost}`)], c => pick.deck.includes(c.id), c => {
+  $("#chars").replaceChildren(...sorted("#deck-filter", "#chars", mine).map((c, n) => {
     const i = pick.deck.indexOf(c.id);
-    if (i >= 0) pick.deck.splice(i, 1); else if (pick.deck.length < 8) pick.deck.push(c.id);
-    saveDeck();
-  });
+    return unitCard(c, n, { pic: portrait(c), meta: [make("span", "", c.role), make("span", "cost", Art.img(Art.icon("coin")), String(c.cost))],
+      on: i >= 0, badge: i >= 0 ? String(i + 1) : "", label: i >= 0 ? `${c.name}, 덱 ${i + 1}번째` : c.name, click: () => {
+        if (i >= 0) pick.deck.splice(i, 1);
+        else if (pick.deck.length < 8) pick.deck.push(c.id);
+        else { Sound.sfx("deny"); return $("#slots").animate([{ transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "none" }], 180); }
+        saveDeck(); menu();
+      } });
+  }));
   fill("#skills", D.baseSkills, s => [Art.img(Art.icon(s.id)), make("b", "", s.name), make("small", "", `${s.uses}회`)], s => pick.skill === s.id, s => { pick.skill = s.id; saveDeck(); });
   growthMenu(); codexMenu(); gachaMenu();
+  swapIn($("#hero"), focus); swapIn($("#codex-view"), codexTab + codexFocus);
   header(); lobby();
   $("#count").textContent = `${pick.deck.length}/8`;
   $("#start").disabled = !pick.deck.length || !pick.stage;
@@ -173,16 +179,15 @@ function growthMenu() {
   const mine = D.characters.filter(d => Growth.owned(user, d));
   const powers = [["max", "지갑 최대치", "coin"], ["regen", "충전 속도", "boost"]];
   if (!mine.some(d => d.id === focus) && !powers.some(p => "power:" + p[0] === focus)) focus = mine[0]?.id;
-  const tile = (id, picture, name, level) => {
-    const b = make("button", "unit" + (focus === id ? " on" : ""), picture, make("span", "", name), make("b", "", level));
-    b.onclick = () => { focus = id; menu(); };
-    b.setAttribute("aria-pressed", focus === id);
-    return b;
-  };
+  const pick_ = id => () => { focus = id; menu(); };
   $("#roster").replaceChildren(
-    ...powers.map(([key, name, icon]) => tile("power:" + key, Art.img(Art.icon(icon)), name, `${user.power[key]}단계`)),
-    ...sorted("#grow-filter", mine).map(d => { const c = Growth.char(user, d.id), b = tile(d.id, portrait(Growth.grown(D, user, d)), d.name, `Lv${c.lv}${c.plus ? "+" + c.plus : ""}`);
-      b.style.setProperty("--grade", FX.GRADE_COLORS[d.grade]); return b; }));
+    ...powers.map(([key, name, icon], n) => unitCard({ name, tag: "기지", color: "#ffd54f" }, n, { pic: Art.img(Art.icon(icon)), meta: [make("span", "", `${user.power[key]}단계`)], on: focus === "power:" + key, click: pick_("power:" + key) })),
+    ...sorted("#grow-filter", "#roster", mine).map((d, n) => {
+      const c = Growth.char(user, d.id), ready = Growth.nextForm(D, user, d.id);
+      return unitCard(d, n + 2, { pic: portrait(Growth.grown(D, user, d)), on: focus === d.id, click: pick_(d.id),
+        meta: [make("span", "lvl", `Lv${c.lv}${c.plus ? "+" + c.plus : ""}`), make("span", "star", "★".repeat(c.form))],
+        badge: ready && c.lv >= ready.lv && user.mats >= ready.mats ? "진화" : "" });
+    }));
 
   const hero = $("#hero");
   const buy = (title, cost, disabled, click, className = "primary") => {
@@ -218,7 +223,7 @@ function growthMenu() {
       make("p", "lv", `Lv ${c.lv}${c.plus ? " +" + c.plus : ""}`), stat("체력", g.hp, top, next?.hp), stat("공격", g.atk, topAtk, next?.atk)),
     make("div", "buys",
       buy("레벨 업", c.lv >= cap ? "레벨 제한" : `경험치 ${cost}`, c.lv >= cap || user.xp < cost, () => upgrade(() => Growth.levelUp(D, user, def.id), "LEVEL UP!")),
-      buy("최대 레벨업", up ? `Lv${c.lv + up}까지 · 경험치 ${user.xp - sim.xp}` : "경험치 부족", !up, () => upgrade(() => { let ok = false; while (Growth.levelUp(D, user, def.id)) ok = true; return ok; }, `Lv${c.lv + up}!`), ""),
+      buy("최대 레벨업", up ? `Lv${c.lv + up}까지 · 경험치 ${user.xp - sim.xp}` : c.lv >= cap ? "레벨 제한" : "경험치 부족", !up, () => upgrade(() => { let ok = false; while (Growth.levelUp(D, user, def.id)) ok = true; return ok; }, `Lv${c.lv + up}!`), ""),
       ...(n ? [buy(`${n.form}형태 진화`, `Lv${n.lv}${n.mats ? " · 재료 " + n.mats : ""}`, c.lv < n.lv || user.mats < n.mats, () => evolveShow(def), "evolve")] : []),
       ...(c.dup ? [buy("+강화", `중복 ${c.dup}`, c.plus >= D.config.growth.maxPlus, () => upgrade(() => Growth.usePlus(D, user, def.id), "+1!"), ""),
         buy("교환", `경험치 +${D.config.gacha.exchange[def.grade]}`, false, () => upgrade(() => Growth.exchange(D, user, def.id), "경험치!"), "")] : [])));
@@ -262,35 +267,59 @@ function evolveShow(def) {
 }
 // ---- 등급·유형 분류 (편성·도감 공용) ----
 // 역할 이름이 제각각이라 낱말로 묶음 ("회복 지원" → 지원)
-const sortBy = { grade: "", role: "" }, GRADES = Object.keys(FX.GRADE_COLORS), TYPES = ["고기방패", "방어", "돌격", "원거리", "범위", "메즈", "지원", "특수"];
-function sorted(sel, list) {
-  const chips = (key, values) => make("div", "row", ...["", ...values].map(v => {
-    const b = make("button", "chip" + (sortBy[key] === v ? " on" : ""), v || "전체");
+const sortBy = { grade: "", role: "", order: "grade" }, GRADES = Object.keys(FX.GRADE_COLORS), TYPES = ["고기방패", "방어", "돌격", "원거리", "범위", "메즈", "지원", "특수"];
+const ORDERS = { grade: ["등급순", (a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade)], cost: ["코스트순", (a, b) => a.cost - b.cost], name: ["이름순", (a, b) => a.name.localeCompare(b.name, "ko")] };
+const lastFilter = {};
+// 분류 버튼을 그리고 걸러 정렬한 목록을 돌려줌. 조건이 바뀐 순간에만 카드가 차례로 튀어나옴
+function sorted(sel, gridSel, list) {
+  const has = (c, key, v) => !v || (key === "grade" ? c.grade === v : c.role?.includes(v));
+  const count = (key, v) => list.filter(c => has(c, key, v) && has(c, key === "grade" ? "role" : "grade", sortBy[key === "grade" ? "role" : "grade"])).length;
+  const group = (title, key, values) => make("div", "fgroup", make("span", "flabel", title), ...values.map(([v, text]) => {
+    const n = key === "order" ? null : count(key, v), b = make("button", "chip" + (sortBy[key] === v ? " on" : ""), text, n === null ? "" : make("small", "", String(n)));
     if (key === "grade" && v) b.style.setProperty("--grade", FX.GRADE_COLORS[v]);
+    b.disabled = n === 0 && sortBy[key] !== v;
     b.setAttribute("aria-pressed", sortBy[key] === v);
     b.onclick = () => { sortBy[key] = v; menu(); };
     return b;
   }));
-  $(sel).replaceChildren(chips("grade", GRADES.filter(g => list.some(c => c.grade === g))), chips("role", TYPES.filter(t => list.some(c => c.role?.includes(t)))));
-  return list.filter(c => (!sortBy.grade || c.grade === sortBy.grade) && (!sortBy.role || c.role?.includes(sortBy.role)))
-    .sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade));
+  $(sel).replaceChildren(
+    group("등급", "grade", [["", "전체"], ...GRADES.filter(g => list.some(c => c.grade === g)).map(g => [g, g])]),
+    group("유형", "role", [["", "전체"], ...TYPES.filter(t => list.some(c => c.role?.includes(t))).map(t => [t, t])]),
+    group("정렬", "order", Object.entries(ORDERS).map(([k, [t]]) => [k, t])));
+  const key = sortBy.grade + "|" + sortBy.role + "|" + sortBy.order;
+  $(gridSel).classList.toggle("fresh", sel in lastFilter && lastFilter[sel] !== key);
+  lastFilter[sel] = key;
+  return list.filter(c => has(c, "grade", sortBy.grade) && has(c, "role", sortBy.role)).sort(ORDERS[sortBy.order][1]);
+}
+// 캐릭터 카드 (편성·성장·도감 공용): 위 띠 = 등급색, 아래 = 이름과 요약
+function unitCard(d, n, { pic, meta = [], on = false, locked = false, badge = "", label, click }) {
+  const color = d.color && d.tag ? d.color : FX.GRADE_COLORS[d.grade] || "#9e9e9e";
+  const b = make("button", "ucard" + (on ? " on" : "") + (locked ? " locked" : ""),
+    make("span", "utag", d.tag || d.grade || ""), make("span", "upic", pic), make("b", "uname", locked ? "???" : d.name), make("span", "umeta", ...(locked ? [] : meta)));
+  if (badge) b.append(make("i", "ubadge", badge));
+  b.style.setProperty("--grade", color); b.style.setProperty("--i", Math.min(n, 30));
+  b.disabled = locked; b.onclick = click;
+  b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", locked ? "아직 모르는 캐릭터" : label || d.name);
+  return b;
+}
+// 오른쪽 상세 칸: 보던 대상이 바뀔 때만 살짝 밀려 들어옴
+function swapIn(node, key) {
+  if (node.dataset.key === String(key)) return;
+  node.dataset.key = key;
+  node.animate([{ opacity: 0, transform: "translateX(14px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.9,.3,1.2)" });
 }
 // ---- 적 도감 ----
 const MEZ = { push: "밀치기", stop: "정지", slow: "느려짐", weaken: "약화", disable: "불구" };
 let codexFocus = null, codexTab = "ally";
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { codexTab = b.dataset.tab; codexFocus = null; menu(); });
 function codexMenu() {
-  const ally = codexTab === "ally", list = ally ? sorted("#codex-filter", D.characters) : D.enemies.filter(e => !e.hidden), known = d => !ally || Growth.owned(user, d);
+  const ally = codexTab === "ally", list = ally ? sorted("#codex-filter", "#codex-list", D.characters) : D.enemies.filter(e => !e.hidden), known = d => !ally || Growth.owned(user, d);
   document.querySelectorAll("[data-tab]").forEach(b => { b.classList.toggle("on", b.dataset.tab === codexTab); b.setAttribute("aria-pressed", b.dataset.tab === codexTab); });
   $("#codex-filter").hidden = !ally;
   if (!list.some(e => e.id === codexFocus && known(e))) codexFocus = list.find(known)?.id;
-  $("#codex-list").replaceChildren(...list.map(e => {
-    const on = e.id === codexFocus, b = make("button", "card" + (on ? " on" : "") + (known(e) ? "" : " locked"), portrait(e), make("b", "", known(e) ? e.name : "???"));
-    b.disabled = !known(e);
-    b.onclick = () => { codexFocus = e.id; menu(); };
-    b.setAttribute("aria-pressed", on);
-    return b;
-  }));
+  $("#codex-list").replaceChildren(...list.map((e, n) => unitCard(ally ? e : { ...e, tag: e.boss ? "보스" : "적", color: e.boss ? "#e53935" : "#8d6e63" }, n, {
+    pic: portrait(e), locked: !known(e), on: e.id === codexFocus, click: () => { codexFocus = e.id; menu(); },
+    meta: [make("span", "", ally ? e.role : `체력 ${e.hp}`)] })));
   const e = list.find(x => x.id === codexFocus);
   if (!e) return $("#codex-view").replaceChildren();
   const way = { single: "한 명", area: `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, snipe: `저격 (거리 ${e.band?.join("~")}, 가장 뒤 아군)`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack || "한 명";
