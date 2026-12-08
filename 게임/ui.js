@@ -173,7 +173,6 @@ function growthMenu() {
   const mine = D.characters.filter(d => Growth.owned(user, d));
   const powers = [["max", "지갑 최대치", "coin"], ["regen", "충전 속도", "boost"]];
   if (!mine.some(d => d.id === focus) && !powers.some(p => "power:" + p[0] === focus)) focus = mine[0]?.id;
-  const scroll = $("#roster").scrollLeft;
   const tile = (id, picture, name, level) => {
     const b = make("button", "unit" + (focus === id ? " on" : ""), picture, make("span", "", name), make("b", "", level));
     b.onclick = () => { focus = id; menu(); };
@@ -181,10 +180,9 @@ function growthMenu() {
     return b;
   };
   $("#roster").replaceChildren(
-    ...mine.map(d => { const c = Growth.char(user, d.id), b = tile(d.id, portrait(Growth.grown(D, user, d)), d.name, `Lv${c.lv}${c.plus ? "+" + c.plus : ""}`);
-      b.style.setProperty("--grade", FX.GRADE_COLORS[d.grade]); return b; }),
-    ...powers.map(([key, name, icon]) => tile("power:" + key, Art.img(Art.icon(icon)), name, `${user.power[key]}단계`)));
-  $("#roster").scrollLeft = scroll;
+    ...powers.map(([key, name, icon]) => tile("power:" + key, Art.img(Art.icon(icon)), name, `${user.power[key]}단계`)),
+    ...sorted("#grow-filter", mine).map(d => { const c = Growth.char(user, d.id), b = tile(d.id, portrait(Growth.grown(D, user, d)), d.name, `Lv${c.lv}${c.plus ? "+" + c.plus : ""}`);
+      b.style.setProperty("--grade", FX.GRADE_COLORS[d.grade]); return b; }));
 
   const hero = $("#hero");
   const buy = (title, cost, disabled, click, className = "primary") => {
@@ -206,6 +204,9 @@ function growthMenu() {
   if (!def) return hero.replaceChildren();
   const c = Growth.char(user, def.id), g = Growth.grown(D, user, def), n = Growth.nextForm(D, user, def.id), cost = Growth.levelCost(D, c.lv);
   // 다음 레벨 수치: 레벨만 올린 가상의 상태로 계산
+  // 최대 레벨업: 복사본에 끝까지 올려 보고 몇 레벨·얼마인지 계산
+  const sim = structuredClone(user); let up = 0;
+  while (Growth.levelUp(D, sim, def.id)) up++;
   const next = c.lv < cap ? Growth.grown(D, { ...user, chars: { ...user.chars, [def.id]: { ...c, lv: c.lv + 1 } } }, def) : null;
   const top = Math.max(...D.characters.map(x => Growth.grown(D, user, x).hp)), topAtk = Math.max(...D.characters.map(x => Growth.grown(D, user, x).atk));
   const stat = (name, value, max, up) => make("div", "stat", make("span", "", name), bar(value, max), make("b", "", String(value)), make("em", "", up ? `+${up - value}` : ""));
@@ -217,10 +218,47 @@ function growthMenu() {
       make("p", "lv", `Lv ${c.lv}${c.plus ? " +" + c.plus : ""}`), stat("체력", g.hp, top, next?.hp), stat("공격", g.atk, topAtk, next?.atk)),
     make("div", "buys",
       buy("레벨 업", c.lv >= cap ? "레벨 제한" : `경험치 ${cost}`, c.lv >= cap || user.xp < cost, () => upgrade(() => Growth.levelUp(D, user, def.id), "LEVEL UP!")),
-      ...(n ? [buy(`${n.form}형태 진화`, `Lv${n.lv}${n.mats ? " · 재료 " + n.mats : ""}`, c.lv < n.lv || user.mats < n.mats, () => upgrade(() => Growth.evolve(D, user, def.id), "진화!"), "evolve")] : []),
+      buy("최대 레벨업", up ? `Lv${c.lv + up}까지 · 경험치 ${user.xp - sim.xp}` : "경험치 부족", !up, () => upgrade(() => { let ok = false; while (Growth.levelUp(D, user, def.id)) ok = true; return ok; }, `Lv${c.lv + up}!`), ""),
+      ...(n ? [buy(`${n.form}형태 진화`, `Lv${n.lv}${n.mats ? " · 재료 " + n.mats : ""}`, c.lv < n.lv || user.mats < n.mats, () => evolveShow(def), "evolve")] : []),
       ...(c.dup ? [buy("+강화", `중복 ${c.dup}`, c.plus >= D.config.growth.maxPlus, () => upgrade(() => Growth.usePlus(D, user, def.id), "+1!"), ""),
         buy("교환", `경험치 +${D.config.gacha.exchange[def.grade]}`, false, () => upgrade(() => Growth.exchange(D, user, def.id), "경험치!"), "")] : [])));
   hero.querySelector(".stage-box img").classList.add("portrait");
+}
+// ---- 진화 연출: 힘을 모으다 번쩍 → 새 모습과 달라진 점 (화면 아무 데나 누르면 건너뜀) ----
+function evolveShow(def) {
+  const before = Growth.grown(D, user, def);
+  let ok = false;
+  grow(() => ok = Growth.evolve(D, user, def.id));
+  if (!ok) return Sound.sfx("deny");
+  const after = Growth.grown(D, user, def), form = after.form, color = FX.GRADE_COLORS[def.grade];
+  const layer = make("div", "evo"); layer.id = "show";
+  layer.setAttribute("role", "dialog"); layer.setAttribute("aria-label", `${form}형태 진화`);
+  layer.style.setProperty("--grade", color);
+  const pic = make("div", "evo-pic", portrait(before));
+  const line = (k, a, b) => a === b ? "" : make("li", "", make("span", "", k), `${a} → `, make("b", "", String(b)));
+  const fresh = after.mez.filter(m => !before.mez.some(b => b.type === m.type && b.chance === m.chance)).map(m => `${MEZ[m.type]} ${Math.round(m.chance * 100)}%`);
+  const ok_ = make("button", "primary", "확인");
+  layer.append(make("div", "rays"), make("div", "flash"), make("p", "evo-title", "진화 중…"), pic,
+    make("div", "after", make("h2", "", "★".repeat(form) + "☆".repeat(3 - form) + ` ${after.name}`),
+      make("ul", "", line("체력", before.hp, after.hp), line("공격", before.atk, after.atk), ...fresh.map(t => make("li", "", make("span", "", "새 효과"), make("b", "", t)))), ok_));
+  document.body.append(layer);
+  const timers = [0, 450, 800, 1050, 1250, 1400, 1520].map(t => setTimeout(() => Sound.sfx("tap"), t));
+  pic.animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px) scale(1.04)" }, { transform: "translateX(6px) scale(1.08)" }, { transform: "translateX(0) scale(1.12)", filter: "brightness(3)" }],
+    { duration: 1600, easing: "ease-in" });
+  let done = false;
+  const reveal = () => {
+    if (done) return; done = true; timers.forEach(clearTimeout);
+    pic.replaceChildren(portrait(after));
+    layer.querySelector(".evo-title").textContent = `${form}형태 진화!`;
+    layer.classList.add("open");
+    Sound.sfx("reveal"); setTimeout(() => Sound.sfx("upgrade"), 350);
+    if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([60, 40, 120]);
+    for (let i = 0; i < 6; i++) setTimeout(() => FX.burst(innerWidth * (.15 + Math.random() * .7), innerHeight * (.15 + Math.random() * .6), [color, "#fff", "#ffd54f"], 40, 220, layer), i * 160);
+    FX.burstAt(pic, [color, "#fff"], 70, 260);
+    ok_.focus();
+  };
+  const timer = setTimeout(reveal, 1650);
+  layer.onclick = e => { if (!done) { clearTimeout(timer); reveal(); } else if (e.target === ok_) layer.remove(); };
 }
 // ---- 등급·유형 분류 (편성·도감 공용) ----
 // 역할 이름이 제각각이라 낱말로 묶음 ("회복 지원" → 지원)
