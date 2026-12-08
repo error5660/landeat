@@ -139,6 +139,11 @@ const View = (() => {
       if (s.push) g.rotate(-.25);
       const paint = im => g.drawImage(im, -Math.round(size / 2), -size + squash, size, size - squash);
       paint(img);
+      if (u.def.sprite === "dj" && !stopped) {   // DJ한선월: 주위를 도는 네온 점 + 머리 위 이퀄라이저
+        const neon = ["#00e5ff", "#e040fb", "#76ff03", "#ffea00"];
+        for (let n = 0; n < 4; n++) { const a = phase * 3 + n * 1.57; g.fillStyle = neon[n]; g.fillRect(Math.round(Math.cos(a) * size * .55) - 1, Math.round(-size * .55 + Math.sin(a) * size * .28) - 1, 2, 2); }
+        for (let n = 0; n < 5; n++) { const h = 2 + Math.round(Math.abs(Math.sin(phase * 7 + n)) * 5); g.fillStyle = neon[n % 4]; g.fillRect(-7 + n * 3, -size - 1 - h, 2, h); }
+      }
       if (stopped) paint(Art.tint(img, "#90caf988"));
       if (s.hit > .06) paint(Art.tint(img, "#ffffffcc"));
       if (u.phase >= 1 && Math.floor(t * 4) % 2) paint(Art.tint(img, "#ff174466"));   // 폭주: 붉게 깜빡임

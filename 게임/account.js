@@ -63,9 +63,11 @@ function migrate(base, data) {
   const byId = (list, id) => list.find(x => x.id === id);
   if (v >= 2) {
     // 6 미만: 기존 캐릭터 생산 비용(등급별 재조정)·후반 경험치 보상(s8~s40)·반복 보상 규칙을 새 값으로 (이때 한 번만 덮어씀)
-    const old = v < 6, recost = ["prof", "udej", "son", "einstein", "locke", "kimjang"];
+    // 7 미만: 기존 상시 6명 능력치를 신규 캐릭터와 같은 기준으로 (이때 한 번만 덮어씀)
+    const old = v < 6, recost = ["prof", "udej", "son", "einstein", "locke", "kimjang"], STATS = ["cost", "cooldown", "hp", "atk", "speed"];
     const characters = addMissing(base.characters, data.characters).map(c => { const b = base.characters.find(x => x.id === c.id);
-      return { ...c, ...(b?.dropPity && c.dropPity === undefined ? { dropPity: b.dropPity } : {}), ...(old && recost.includes(c.id) ? { cost: b.cost } : {}) }; });
+      return { ...c, ...(b?.dropPity && c.dropPity === undefined ? { dropPity: b.dropPity } : {}), ...(old && recost.includes(c.id) ? { cost: b.cost } : {}),
+        ...(v < 7 && recost.includes(c.id) ? Object.fromEntries(STATS.map(k => [k, b[k]])) : {}) }; });
     const stages = addStages(base, data).map(s => { const b = old && base.stages.find(x => x.id === s.id); return b && /^s(\d+)$/.test(s.id) && +s.id.slice(1) >= 8 ? { ...s, reward: structuredClone(b.reward), first: structuredClone(b.first) } : s; });
     return { ...data, version: base.version, config: { ...data.config, ...(old ? { repeat: base.config.repeat } : {}) }, enemies: addMissing(base.enemies, data.enemies), characters, stages };
   }
