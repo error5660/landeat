@@ -67,7 +67,9 @@ function migrate(base, data) {
     const old = v < 6, recost = ["prof", "udej", "son", "einstein", "locke", "kimjang"], STATS = ["cost", "cooldown", "hp", "atk", "speed"];
     const characters = addMissing(base.characters, data.characters).map(c => { const b = base.characters.find(x => x.id === c.id);
       return { ...c, ...(b?.dropPity && c.dropPity === undefined ? { dropPity: b.dropPity } : {}), ...(old && recost.includes(c.id) ? { cost: b.cost } : {}),
-        ...(v < 7 && recost.includes(c.id) ? Object.fromEntries(STATS.map(k => [k, b[k]])) : {}) }; });
+        ...(v < 7 && recost.includes(c.id) ? Object.fromEntries(STATS.map(k => [k, b[k]])) : {}),
+        // 8 미만: 라이스트뤼고네스·버즈를 일반 → 상시 모집(희귀·영웅)으로
+        ...(v < 8 && b && ["lais", "buzz"].includes(c.id) ? structuredClone(Object.fromEntries(["grade", "cost", "cooldown", "hp", "atk", "range", "interval", "speed", "mez", "forms", "desc"].map(k => [k, b[k]]))) : {}) }; });
     const stages = addStages(base, data).map(s => { const b = old && base.stages.find(x => x.id === s.id); return b && /^s(\d+)$/.test(s.id) && +s.id.slice(1) >= 8 ? { ...s, reward: structuredClone(b.reward), first: structuredClone(b.first) } : s; });
     return { ...data, version: base.version, config: { ...data.config, ...(old ? { repeat: base.config.repeat } : {}) }, enemies: addMissing(base.enemies, data.enemies), characters, stages };
   }
