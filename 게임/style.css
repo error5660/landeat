@@ -258,3 +258,25 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 #tools p[hidden] { display: none; }
 #tools p { font-size: 12px; padding: 6px 8px; background: var(--ink); border: 2px solid var(--hi); }
 #battle:not([hidden]) ~ #tools { display: none; }
+
+/* ---- 전투 하단 UI: 더 크고 손에 잘 맞게 ---- */
+#actions { gap: 8px; padding: 5px 8px; }
+#actions button { min-height: 48px; padding: 6px 12px; font-size: 14px; gap: 7px; }
+#actions img, .chip img { width: 26px; height: 26px; }
+#actives img { width: 32px; height: 32px; }
+#pause { padding: 8px 14px; min-width: 48px; min-height: 44px; }
+#pause img { width: 26px; height: 26px; }
+#top .money { font-size: 22px; }
+#deck { gap: 5px; padding: 2px 8px max(6px, env(safe-area-inset-bottom)); }
+.slot { height: clamp(72px, 23dvh, 116px); border-width: 3px; transition: background .15s; }
+.slot > img { filter: drop-shadow(0 2px 0 #0008); }
+.slot .name { font-size: clamp(10px, 1.5vw, 14px); font-weight: bold; text-shadow: 1px 1px 0 var(--ink); }
+.slot .cost { position: absolute; top: 2px; left: 2px; padding: 1px 4px; font-size: clamp(11px, 1.4vw, 14px); background: #1b1426cc; border: 1px solid #ffd54f88; }
+.slot .cost img { width: 12px; height: 12px; }
+.slot .wait { font-size: 18px; }
+/* 소환 가능: 금빛 테두리가 숨 쉬듯 반짝 */
+.slot[data-state="ready"] { background: linear-gradient(#5b84c4, #3d5f94); --hi: #9cc0ff; animation: ready 1.2s ease-in-out infinite; }
+@keyframes ready { 50% { box-shadow: inset 2px 2px 0 var(--hi), inset -2px -2px 0 #00000055, 0 0 0 2px #ffd54f, 0 0 10px #ffd54f88; } }
+.slot[data-state="money"] .cost { color: #ff8a80; border-color: #ff8a8088; }
+@media (prefers-reduced-motion: reduce) { .slot[data-state="ready"] { animation: none; } }
+@media (max-width: 640px) { #actions button { font-size: 13px; padding: 6px 9px; } }

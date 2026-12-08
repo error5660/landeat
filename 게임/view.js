@@ -60,7 +60,7 @@ const View = (() => {
 
     // 기지
     bases.forEach((s, i) => {
-      if (s.b.hp < s.hp) s.shake = .25;
+      if (s.b.hp < s.hp) { s.shake = .25; if (i === 0) Sound.sfx("baseHit"); }
       s.hp = s.b.hp;
       s.shown += (s.hp - s.shown) * Math.min(1, dt * 6);
       s.shake = Math.max(0, s.shake - dt);
@@ -91,13 +91,14 @@ const View = (() => {
     // 유닛
     const alive = new Set(B.units);
     for (const [u, s] of seen) if (!alive.has(u)) {
+      if (u.side === "enemy") Sound.sfx("kill");
       if (u.side === "enemy") parts.push({ type: "coin", x: s.sx, y: s.sy - s.size, n: u.def.bounty, t: .8, max: .8 });
       for (let n = 0; n < 6; n++) parts.push({ type: "bit", x: s.sx, y: s.sy - s.size / 2, vx: (n - 2.5) * 22, color: u.def.color, t: .45, max: .45 });
       seen.delete(u); parts.push({ type: "die", x: s.sx, y: s.sy, img: s.img, size: s.size, dir: u.dir, t: .5, max: .5 }); }
     B.units.forEach((u, i) => {
       let s = seen.get(u);
       if (!s) seen.set(u, s = { x: u.x, hp: u.hp, cd: u.cd, move: 0, attack: 0, hit: 0, push: 0, i: seen.size });
-      if (!s.born) { s.born = true; if (u.side === "enemy" && (u.def.size || 1) >= 1.5) { shake = .5; parts.push({ type: "warn", t: 1.2, max: 1.2 }); } else parts.push({ type: "puff", x: X(u.x), y: ground - 8, t: .3, max: .3 }); }
+      if (!s.born) { s.born = true; if (u.side === "ally") parts.push({ type: "summon", x: X(u.x), y: ground, color: u.def.color, t: .45, max: .45 }); if (u.side === "enemy" && (u.def.size || 1) >= 1.5) { shake = .5; parts.push({ type: "warn", t: 1.2, max: 1.2 }); } else parts.push({ type: "puff", x: X(u.x), y: ground - 8, t: .3, max: .3 }); }
       if (!!u.burrow !== !!s.under) { s.under = !!u.burrow; for (let n = -2; n <= 2; n++) parts.push({ type: "dust", x: X(u.x) + n * 4, y: ground + 3, t: .35, max: .35 }); }
       const moved = (u.x - s.x) * u.dir;
       if (moved > 0) s.move = .12;
@@ -178,6 +179,12 @@ const View = (() => {
       const q = 1 - p.t / p.max;
       if (p.type === "hit") { const r = 3 + q * 6; for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, -.7], [.7, -.7], [-.7, .7]]) rect(p.x + ax * r - 1, p.y + ay * r - 1, 2, 2, q < .5 ? "#fff" : p.color); }
       else if (p.type === "shot") { const x = p.from + (p.to - p.from) * q; rect(x - 3, p.y, 6, 3, p.color); rect(x - 1, p.y + 1, 2, 1, "#fff"); }
+      else if (p.type === "summon") {   // 소환: 빛기둥이 좁아지며 사라지고 바닥에 원이 퍼짐
+        const half = Math.round(9 - q * 7);
+        g.globalAlpha = 1 - q; rect(p.x - half, p.y - 70 + q * 30, half * 2, 70 - q * 30, p.color); rect(p.x - Math.max(1, half - 3), p.y - 70 + q * 30, Math.max(2, half * 2 - 6), 70 - q * 30, "#ffffff");
+        for (let n = 0; n < 10; n++) { const a = n / 10 * Math.PI * 2; rect(p.x + Math.cos(a) * (6 + q * 22) - 1, p.y + 2 + Math.sin(a) * (2 + q * 5), 3, 2, n % 2 ? "#fff" : p.color); }
+        g.globalAlpha = 1;
+      }
       else if (p.type === "puff") for (let n = -1; n <= 1; n++) rect(p.x + n * (3 + q * 8), p.y + 6 - q * 5 + n, 4 - q * 2, 4 - q * 2, "#ffffffcc");
       else if (p.type === "wave") { const x = p.from + (p.to - p.from) * q; rect(x - 2, p.y - 12, 4, 24, p.color); rect(x - 8 * Math.sign(p.to - p.from), p.y - 8, 2, 16, "#ffffffaa"); rect(Math.min(p.from, x), p.y + 12, Math.abs(x - p.from), 2, p.color); }
       else if (p.type === "boom") {

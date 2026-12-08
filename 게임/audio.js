@@ -72,7 +72,15 @@ const Sound = (() => {
     click: () => tone(720, .05, "square", .07, 900),
     back: () => tone(520, .07, "square", .07, 330),
     deny: () => tone(150, .16, "sawtooth", .09, 110),
-    spawn: () => { tone(300, .1, "square", .08, 600); tone(600, .08, "triangle", .06, 900, .08); },
+    // 소환 "카칭": 싼 캐릭터(연타용)는 작고 짧게, 비싼 캐릭터는 묵직하게
+    spawn: big => {
+      noise(.03, big ? .14 : .07, 7000);
+      tone(1568, .05, "square", big ? .07 : .045);
+      tone(2093, big ? .2 : .1, "square", big ? .07 : .04, 2093, .045);
+      if (big) { tone(140, .2, "sine", .28, 50); tone(3136, .12, "triangle", .04, 3136, .09); }
+    },
+    kill: () => { noise(.12, .16, 2200); tone(480, .09, "square", .07, 110); tone(1319, .07, "square", .035, 1319, .07); },
+    baseHit: () => { tone(95, .18, "sine", .32, 38); noise(.1, .16, 1100); },
     hit: () => { noise(.05, .1, 3000); tone(200, .06, "square", .06, 90); },
     boom: () => { noise(.4, .25, 900); tone(110, .35, "sine", .3, 35); },
     heal: () => { tone(660, .18, "sine", .07, 990); tone(990, .18, "sine", .05, 1320, .1); },
@@ -83,12 +91,12 @@ const Sound = (() => {
     coin: () => { tone(988, .06, "square", .06); tone(1319, .15, "square", .06, 1319, .06); },
   };
   const last = {};
-  function sfx(name) {
+  function sfx(name, arg) {
     if (!on.sfx || !SFX[name]) return;
-    const now = performance.now(), gap = name === "hit" ? 70 : 40;
+    const now = performance.now(), gap = { hit: 70, kill: 60, baseHit: 160 }[name] || 40;
     if (now - (last[name] || 0) < gap) return;
     last[name] = now;
-    try { SFX[name](); } catch (e) { /* 소리가 안 나도 게임은 계속 */ }
+    try { SFX[name](arg); } catch (e) { /* 소리가 안 나도 게임은 계속 */ }
   }
 
   // 스테이지에 맞는 곡 (stage.music 으로 직접 지정 가능, stage.final 은 최종 보스전)

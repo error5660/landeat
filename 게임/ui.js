@@ -341,7 +341,12 @@ function start() {
   buttons = Array.from({ length: 8 }, (_, i) => {
     const s = B.deck[i];
     if (!s) { $("#deck").append(make("div", "slot empty")); return null; }
-    const spawn = el($("#deck"), "", () => { if (paused) return; Sound.sfx(B.spawn(i) ? "spawn" : "deny"); });
+    const spawn = el($("#deck"), "", () => {
+      if (paused) return;
+      if (!B.spawn(i)) return Sound.sfx("deny");
+      Sound.sfx("spawn", s.def.cost >= 500);
+      spawn.animate([{ transform: "scale(.86)", filter: "brightness(2)" }, { transform: "scale(1.07)", filter: "brightness(1.3)", offset: .45 }, { transform: "none", filter: "none" }], 220);
+    });
     spawn.className = "slot";
     const cool = make("span", "cool"), wait = make("span", "wait");
     spawn.append(portrait(s.def), make("span", "name", s.def.name), make("span", "cost", Art.img(Art.icon("coin")), String(s.def.cost)), cool, wait);
