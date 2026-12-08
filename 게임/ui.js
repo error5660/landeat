@@ -88,7 +88,7 @@ function menu() {
   $("#desc").textContent = D.stages.find(s => s.id === pick.stage)?.desc || "";
   const mine = D.characters.filter(c => Growth.owned(user, c));
   pick.deck = pick.deck.filter(id => mine.some(c => c.id === id));
-  fill("#chars", mine, c => [portrait(c), make("b", "", c.name), make("small", "", `${c.role} · ${c.cost}`)], c => pick.deck.includes(c.id), c => {
+  fill("#chars", sorted("#deck-filter", mine), c => [portrait(c), make("b", "", c.name), make("small", "", `${c.role} · ${c.cost}`)], c => pick.deck.includes(c.id), c => {
     const i = pick.deck.indexOf(c.id);
     if (i >= 0) pick.deck.splice(i, 1); else if (pick.deck.length < 8) pick.deck.push(c.id);
     saveDeck();
@@ -222,13 +222,29 @@ function growthMenu() {
         buy("교환", `경험치 +${D.config.gacha.exchange[def.grade]}`, false, () => upgrade(() => Growth.exchange(D, user, def.id), "경험치!"), "")] : [])));
   hero.querySelector(".stage-box img").classList.add("portrait");
 }
+// ---- 등급·유형 분류 (편성·도감 공용) ----
+// 역할 이름이 제각각이라 낱말로 묶음 ("회복 지원" → 지원)
+const sortBy = { grade: "", role: "" }, GRADES = Object.keys(FX.GRADE_COLORS), TYPES = ["고기방패", "방어", "돌격", "원거리", "범위", "메즈", "지원", "특수"];
+function sorted(sel, list) {
+  const chips = (key, values) => make("div", "row", ...["", ...values].map(v => {
+    const b = make("button", "chip" + (sortBy[key] === v ? " on" : ""), v || "전체");
+    if (key === "grade" && v) b.style.setProperty("--grade", FX.GRADE_COLORS[v]);
+    b.setAttribute("aria-pressed", sortBy[key] === v);
+    b.onclick = () => { sortBy[key] = v; menu(); };
+    return b;
+  }));
+  $(sel).replaceChildren(chips("grade", GRADES.filter(g => list.some(c => c.grade === g))), chips("role", TYPES.filter(t => list.some(c => c.role?.includes(t)))));
+  return list.filter(c => (!sortBy.grade || c.grade === sortBy.grade) && (!sortBy.role || c.role?.includes(sortBy.role)))
+    .sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade));
+}
 // ---- 적 도감 ----
 const MEZ = { push: "밀치기", stop: "정지", slow: "느려짐", weaken: "약화", disable: "불구" };
 let codexFocus = null, codexTab = "ally";
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { codexTab = b.dataset.tab; codexFocus = null; menu(); });
 function codexMenu() {
-  const ally = codexTab === "ally", list = ally ? D.characters : D.enemies.filter(e => !e.hidden), known = d => !ally || Growth.owned(user, d);
+  const ally = codexTab === "ally", list = ally ? sorted("#codex-filter", D.characters) : D.enemies.filter(e => !e.hidden), known = d => !ally || Growth.owned(user, d);
   document.querySelectorAll("[data-tab]").forEach(b => { b.classList.toggle("on", b.dataset.tab === codexTab); b.setAttribute("aria-pressed", b.dataset.tab === codexTab); });
+  $("#codex-filter").hidden = !ally;
   if (!list.some(e => e.id === codexFocus && known(e))) codexFocus = list.find(known)?.id;
   $("#codex-list").replaceChildren(...list.map(e => {
     const on = e.id === codexFocus, b = make("button", "card" + (on ? " on" : "") + (known(e) ? "" : " locked"), portrait(e), make("b", "", known(e) ? e.name : "???"));
