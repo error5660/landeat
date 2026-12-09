@@ -76,7 +76,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     const dmg = damage(u);
     hits.forEach(f => hit(u, f, dmg));
     if (hitBase) base.hp -= dmg;
-    B.fx.push({ from: u.x, to: cx, t: 0.15, color: u.def.color, sound: u.def.sound });
+    B.fx.push({ from: u.x, to: cx, t: 0.15, color: u.def.color, sound: u.def.sound, by: u.def.id, side: u.side, dir: u.dir });
     return true;
   }
 
@@ -94,7 +94,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     const h = u.def.heal;
     const hurt = B.units.filter(f => f.side === u.side && f !== u && f.hp > 0 && f.hp < f.max && !f.def.boss && Math.abs(f.x - u.x) <= h.radius).sort((a, b) => a.hp - b.hp);
     const picks = hurt.slice(0, h.exact ? h.count : 1 + Math.floor(rand() * h.count));
-    for (const f of picks) { f.hp = Math.min(f.max, f.hp + f.max * h.rate); B.fx.push({ kind: "heal", from: u.x, to: f.x, t: 0.5, color: "#69f0ae" }); }
+    for (const f of picks) { f.hp = Math.min(f.max, f.hp + f.max * h.rate); B.fx.push({ kind: "heal", from: u.x, to: f.x, t: 0.5, color: "#69f0ae", by: u.def.id, side: u.side, dir: u.dir }); }
     return picks.length > 0;
   }
   // 포격 조준: 구간 안에서 아군이 가장 많이 모인 지점 (없으면 구간 안의 기지)

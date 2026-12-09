@@ -253,7 +253,7 @@ if (typeof document !== "undefined") {
     ];
   }
 
-  const LABELS = { speed: "전투 속도 배수", field: "전장 길이", playerBase: "아군 기지", hp: "체력", hpPerLevel: "플레이어 레벨당 체력", wallet: "지갑(전투 자원)", start: "시작값", max: "최대치", regen: "초당 충전",
+  const LABELS = { juice: "손맛 연출 (on 1=켜짐 0=꺼짐)", press: "버튼 눌림", shrink: "줄어드는 %", drop: "내려가는 px", ms: "시간(ms)", hpGhost: "딜레이 체력바", wait: "잔상 대기(ms)", popup: "팝업 바운스", peak: "최대 크기 %", openMs: "열릴 때(ms)", closeMs: "닫힐 때(ms)", stagger: "순차 등장", gap: "간격(ms)", jitter: "간격 무작위 ±%", rise: "올라오는 px", spin: "회전 도", scale: "시작 크기 %", maxMs: "전체 최대(ms)", wipe: "와이프", slant: "기울기 %", on: "켜기(1/0)", speed: "전투 속도 배수", field: "전장 길이", playerBase: "아군 기지", hp: "체력", hpPerLevel: "플레이어 레벨당 체력", wallet: "지갑(전투 자원)", start: "시작값", max: "최대치", regen: "초당 충전",
     levels: "단계 수", maxPerLevel: "단계당 최대치", regenPerLevel: "단계당 충전", upCost: "강화 비용", upCostPerLevel: "단계당 비용 증가", growth: "성장", maxLevel: "최대 레벨",
     maxPlus: "최대 +레벨", plusRate: "+1당 증가율", cost: "비용", costPerLevel: "레벨당 비용 증가", segments: "성장 구간", upTo: "이 레벨까지", rate: "레벨당 증가율",
     evolution: "진화", forms: "형태", lv: "필요 레벨", mats: "필요 재료", hpMult: "체력 배수", atkMult: "공격 배수", gacha: "가차", rates: "등급별 확률(%)", exchange: "중복 교환 경험치",

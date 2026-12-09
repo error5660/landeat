@@ -51,6 +51,8 @@ function go(name) {
   for (const key in TITLES) $("#page-" + key).hidden = key !== name;
   $("#back").hidden = name === "home"; $("#menu").classList.toggle("home", name === "home");
   menu();
+  const list = { deck: "#chars", grow: "#roster", codex: "#codex-list" }[name];
+  if (list) { Juice.arm(list); Juice.flush(); }
 }
 function back() {
   if (page === "stages" && chapter) { chapter = null; menu(); } else go("home");
@@ -288,7 +290,9 @@ function sorted(sel, gridSel, list) {
     group("유형", "role", [["", "전체"], ...TYPES.filter(t => list.some(c => c.role?.includes(t))).map(t => [t, t])]),
     group("정렬", "order", Object.entries(ORDERS).map(([k, [t]]) => [k, t])));
   const key = sortBy.grade + "|" + sortBy.role + "|" + sortBy.order;
-  $(gridSel).classList.toggle("fresh", sel in lastFilter && lastFilter[sel] !== key);
+  const changed = sel in lastFilter && lastFilter[sel] !== key;
+  $(gridSel).classList.toggle("fresh", changed && !Juice.on("stagger"));
+  if (changed) { Juice.arm(gridSel); queueMicrotask(Juice.flush); }
   lastFilter[sel] = key;
   return list.filter(c => has(c, "grade", sortBy.grade) && has(c, "role", sortBy.role)).sort(ORDERS[sortBy.order][1]);
 }
@@ -427,6 +431,7 @@ function sceneFrame(now) {
 }
 function start() {
   saveDeck();
+  PFX.prepare(pick.deck);
   B = createBattle(Growth.battleData(D, user), pick.stage, pick.deck, pick.skill, Growth.playerLevel(D, user));
   paused = false; money = null;
   $("#menu").hidden = true; $("#battle").hidden = false; $("#over").hidden = true;
@@ -544,11 +549,11 @@ function loop(now) {
         got = `${fresh.length ? " 새 캐릭터: " + fresh.join(", ") + " ·" : ""}${r.gems ? " 보석 +" + r.gems + " ·" : ""} 경험치 +${r.xp}${r.mats ? " · 진화 재료 +" + r.mats : ""}`;
         if (account) save(() => account.recordClear(id, progress, delta));
       }
-      if (B.result) {
+      if (B.result) Juice.wipe(() => {
         overlay(B.result === "win" ? "승리!" + got : "패배…");
         $("#over .panel").classList.add(B.result);
         if (B.result === "win") for (let i = 0; i < 6; i++) setTimeout(() => FX.burst(innerWidth * Math.random(), innerHeight * Math.random() * .6, ["#ffd54f", "#ff4081", "#4fc3f7", "#fff"], 28, 160), i * 220);
-      }
+      });
     }
     hud(); View.draw($("#field canvas:not(.back)"), B, assets);
   }

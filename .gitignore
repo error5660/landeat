@@ -17,3 +17,8 @@
 !게임/music/*.mp3
 !게임/*.webmanifest
 !게임/icon-*.png
+!게임/pfx/
+!게임/pfx/**/
+!게임/pfx/**/*.js
+!게임/pfx/LICENSE
+!게임/pfx/NOTICE.md

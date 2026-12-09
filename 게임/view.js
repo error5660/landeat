@@ -4,7 +4,7 @@ const View = (() => {
   let battle = null, parts = [], fxSeen = new Set(), bases = null, lastTime = 0, shake = 0;
 
   function reset(B) {
-    battle = B; seen.clear(); fxSeen = new Set(); parts = []; lastTime = 0; shake = 0;
+    battle = B; PFX.clear(); seen.clear(); fxSeen = new Set(); parts = []; lastTime = 0; shake = 0;
     bases = [B.enemy, B.ally].map(b => ({ b, hp: b.hp, shown: b.hp, shake: 0 }));
   }
 
@@ -150,7 +150,12 @@ const View = (() => {
       if (u.phase >= 1 && Math.floor(t * 4) % 2) paint(Art.tint(img, "#ff174466"));   // 폭주: 붉게 깜빡임
       g.restore();
       const top = sy - size - 3;
-      if (u.hp < u.max) { rect(sx - 8, top, 16, 3, "#0b111c"); rect(sx - 7, top + 1, 14 * Math.max(0, u.hp / u.max), 1, u.side === "ally" ? "#40c4ff" : "#ff5252"); }
+      if (u.hp < u.max) {
+        const r = Math.max(0, u.hp / u.max), gr = Juice.ghost(s, r, dt);
+        rect(sx - 8, top, 16, 3, "#0b111c");
+        if (gr > r) rect(sx - 7, top + 1, 14 * gr, 1, u.side === "ally" ? "#b3e5fc" : "#ffcdd2");   // 밝은 잔상
+        rect(sx - 7, top + 1, 14 * r, 1, u.side === "ally" ? "#40c4ff" : "#ff5252");
+      }
       if (u.shield > 0) { rect(sx - 8, top + 3, 16, 3, "#0b111c"); rect(sx - 7, top + 4, 14 * u.shield / u.shieldMax, 1, "#b0bec5"); }
       if (u.buff && Math.floor(t * 5) % 2) { rect(sx - 1, top - 10, 2, 5, "#ffd54f"); rect(sx - 3, top - 8, 6, 1, "#ffd54f"); }
       if (u.def.form > 1) for (let n = 0; n < u.def.form; n++) rect(sx - u.def.form * 2 + n * 4 + 1, top - 3, 2, 2, "#ffd600");
@@ -161,6 +166,7 @@ const View = (() => {
 
     // 공격 이펙트: battle.fx 를 처음 본 순간 도트 효과로 바꿈
     for (const f of B.fx) if (!fxSeen.has(f)) {
+      PFX.fire(f, X(f.from), X(f.to), ground);
       if (f.kind === "boom") { Sound.sfx("boom"); shake = .4; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
       if (f.kind === "march") { parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
       if (f.kind === "phase") { shake = .7; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .5, max: .5 }); continue; }
@@ -204,6 +210,7 @@ const View = (() => {
       }
       p.t -= dt;
     }
+    PFX.render(g, w, h, dt);
   }
 
   return { draw };

@@ -26,6 +26,14 @@ const GAME_DATA = {
   config: {
     field: 1000,
     speed: 1.3,   // 전투 진행 속도 배수
+    // 손맛 연출: on 1=켜짐 0=꺼짐, 나머지는 세기 (juice.js 의 DEF 참고)
+    juice: {
+      press: { on: 1, shrink: 13, drop: 4, ms: 200 },
+      hpGhost: { on: 1, wait: 600, ms: 300 },
+      popup: { on: 1, peak: 115, openMs: 350, closeMs: 200 },
+      stagger: { on: 1, gap: 120, jitter: 30, rise: 24, spin: 6, scale: 70, ms: 350, maxMs: 1500 },
+      wipe: { on: 1, ms: 500, slant: 30 },
+    },
     playerBase: { hp: 2000, hpPerLevel: 200 },          // 플레이어 레벨로만 증가
     wallet: { start: 50, max: 500, regen: 25, levels: 8, maxPerLevel: 250, regenPerLevel: 8, upCost: 120, upCostPerLevel: 120 },
     // 성장·진화 (수치는 임시값)
