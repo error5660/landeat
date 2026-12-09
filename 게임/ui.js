@@ -73,7 +73,7 @@ function menu() {
     const b = make("button", "chapter", make("b", "", name), make("small", "", text),
       make("span", "", list.length ? `${list.filter(s => user.clears[s.id]).length}/${list.length} 클리어` : "준비 중"));
     b.disabled = !list.length;
-    b.style.backgroundImage = `linear-gradient(#1b142655, #1b1426dd), url(${Art.background(bg, 120, 150, 120).toDataURL()})`;
+    b.style.backgroundImage = `linear-gradient(#0b111c55, #0b111cdd), url(${Art.background(bg, 120, 150, 120).toDataURL()})`;
     b.onclick = () => { chapter = mode; const open_ = list.filter(open); pick.stage = (open_.find(s => !user.clears[s.id]) || open_.pop()).id; menu(); };
     return b;
   }));
@@ -359,7 +359,7 @@ function bar(value, max) {
 
 // ---- 모집 배너: 상시 모집 + 지금 열려 있는 시리즈 ----
 let bannerId = "";   // 고른 시리즈 id ("" = 상시 모집)
-const PLAIN = { id: "", name: "상시 모집", tag: "언제나 열려 있는 모집", theme: "plain", color: "#8e3f8f", color2: "#ffd54f", art: [] };
+const PLAIN = { id: "", name: "상시 모집", tag: "언제나 열려 있는 모집", theme: "plain", color: "#5b91a3", color2: "#ffd54f", art: [] };
 const when = t => new Date(t).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 function bannerInfo() {
   const list = Growth.activeSeries(D);

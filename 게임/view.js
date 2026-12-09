@@ -13,7 +13,7 @@ const View = (() => {
   function number(g, n, cx, y) {
     const s = String(n);
     let x = Math.round(cx - (s.length * 4 - 1) / 2);
-    g.fillStyle = "#1b1426"; g.fillRect(x - 2, y - 2, s.length * 4 + 3, 9);
+    g.fillStyle = "#0b111c"; g.fillRect(x - 2, y - 2, s.length * 4 + 3, 9);
     g.fillStyle = "#fff";
     for (const ch of s) { [...DIGITS[+ch]].forEach((v, i) => { if (v === "1") g.fillRect(x + i % 3, y + (i / 3 | 0), 1, 1); }); x += 4; }
   }
@@ -69,7 +69,7 @@ const View = (() => {
       g.drawImage(img, x - 22, y);
       if (s.shake > .18) g.drawImage(Art.tint(img, "#ffffffaa"), x - 22, y);
       const bx = Math.max(2, Math.min(w - 46, x - 22)), by = Math.max(2, y - 14);
-      rect(bx - 1, by - 1, 46, 6, "#1b1426"); rect(bx, by, 44, 4, "#4a3b52");
+      rect(bx - 1, by - 1, 46, 6, "#0b111c"); rect(bx, by, 44, 4, "#4a3b52");
       rect(bx, by, 44 * Math.max(0, s.shown) / s.b.max, 4, "#ffe082");
       rect(bx, by, 44 * Math.max(0, s.hp) / s.b.max, 4, i === 0 ? "#ef5350" : "#42a5f5");
       number(g, Math.max(0, Math.ceil(s.b.hp)), bx + 22, by + 8);
@@ -150,8 +150,8 @@ const View = (() => {
       if (u.phase >= 1 && Math.floor(t * 4) % 2) paint(Art.tint(img, "#ff174466"));   // 폭주: 붉게 깜빡임
       g.restore();
       const top = sy - size - 3;
-      if (u.hp < u.max) { rect(sx - 8, top, 16, 3, "#1b1426"); rect(sx - 7, top + 1, 14 * Math.max(0, u.hp / u.max), 1, u.side === "ally" ? "#40c4ff" : "#ff5252"); }
-      if (u.shield > 0) { rect(sx - 8, top + 3, 16, 3, "#1b1426"); rect(sx - 7, top + 4, 14 * u.shield / u.shieldMax, 1, "#b0bec5"); }
+      if (u.hp < u.max) { rect(sx - 8, top, 16, 3, "#0b111c"); rect(sx - 7, top + 1, 14 * Math.max(0, u.hp / u.max), 1, u.side === "ally" ? "#40c4ff" : "#ff5252"); }
+      if (u.shield > 0) { rect(sx - 8, top + 3, 16, 3, "#0b111c"); rect(sx - 7, top + 4, 14 * u.shield / u.shieldMax, 1, "#b0bec5"); }
       if (u.buff && Math.floor(t * 5) % 2) { rect(sx - 1, top - 10, 2, 5, "#ffd54f"); rect(sx - 3, top - 8, 6, 1, "#ffd54f"); }
       if (u.def.form > 1) for (let n = 0; n < u.def.form; n++) rect(sx - u.def.form * 2 + n * 4 + 1, top - 3, 2, 2, "#ffd600");
       const states = Object.keys(u.st);

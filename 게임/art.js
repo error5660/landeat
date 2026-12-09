@@ -1,7 +1,7 @@
 // 도트 그림 전부 코드로 생성 (외부 이미지 없음). 데이터의 sprite(캐릭터·적), bg(스테이지) 키로 고름.
 // 편집기에서 그림을 올리면 그 그림이 우선. 새 키를 추가하려면 SPRITES / BACKGROUNDS 에 한 항목.
 const Art = (() => {
-  const OUT = "#1b1426";
+  const OUT = "#0b111c";
   const cache = {};
   function canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
 
@@ -75,7 +75,7 @@ const Art = (() => {
       [13, 4, 10, 18, "#37474f"], [14, 5, 8, 16, "#78909c"], [14, 5, 8, 2, "#cfd8dc"], [17, 10, 2, 6, "#ffd54f"], [15, 12, 6, 2, "#ffd54f"], [13, 20, 10, 2, "#263238"]] },
     standard: { name: "깃발병", p: [...legs(6, 11, 19, "#5d4037"), [5, 22, 5, 2, OUT], [10, 22, 5, 2, OUT], [5, 10, 10, 9, "m"], [8, 10, 4, 9, "#ffd54f"], [4, 3, 10, 8, "#f2c9a0"], [3, 0, 12, 4, "#8d6e63"], [3, 3, 2, 4, "#8d6e63"], [6, 6, 1, 2, OUT], [10, 6, 1, 2, OUT], [7, 9, 3, 1, OUT],
       [15, 11, 3, 3, "#f2c9a0"], [17, 0, 1, 23, "#6d4c41"], [18, 1, 6, 7, "#d32f2f"], [18, 1, 6, 1, "#ff8a80"], [20, 3, 2, 2, "#ffd54f"]] },
-    marksman: { name: "저격수", p: [...legs(6, 11, 19, "#33401f"), [5, 22, 5, 2, OUT], [10, 22, 5, 2, OUT], [4, 9, 11, 11, "m"], [4, 0, 11, 6, "m"], [3, 3, 3, 7, "m"], [6, 4, 7, 4, "#1b1426"], [10, 5, 2, 1, "#ff5252"], [7, 5, 1, 1, "#ff5252"], [9, 10, 3, 2, "#33401f"],
+    marksman: { name: "저격수", p: [...legs(6, 11, 19, "#33401f"), [5, 22, 5, 2, OUT], [10, 22, 5, 2, OUT], [4, 9, 11, 11, "m"], [4, 0, 11, 6, "m"], [3, 3, 3, 7, "m"], [6, 4, 7, 4, "#0b111c"], [10, 5, 2, 1, "#ff5252"], [7, 5, 1, 1, "#ff5252"], [9, 10, 3, 2, "#33401f"],
       [10, 12, 13, 2, "#37474f"], [15, 10, 4, 2, "#263238"], [16, 9, 2, 1, "#ff5252"], [9, 12, 3, 3, "#f2c9a0"], [21, 11, 2, 4, "#37474f"]] },
     king: { name: "대왕", p: [...legs(6, 15, 20), [2, 10, 5, 11, "#4a148c"], [5, 9, 14, 11, "m"], [7, 2, 11, 8, "#f2c9a0"], [7, 0, 2, 3, "#ffd600"], [11, 0, 3, 3, "#ffd600"], [16, 0, 2, 3, "#ffd600"], [7, 2, 11, 2, "#ffd600"],
       [11, 5, 2, 2, OUT], [15, 5, 2, 2, OUT], [10, 8, 8, 3, "#6d4c41"], [11, 12, 2, 8, "#ffd600"], [19, 7, 3, 12, "#90a4ae"], [18, 5, 5, 5, "#607d8b"]] },
@@ -171,17 +171,37 @@ const Art = (() => {
     space7: { name: "차원 이동자", p: person({ hair: "#7c4dff", top: "m", extra: [[8, 3, 9, 4, "#e8eaf6"], [9, 5, 7, 2, "#7c4dff"], [16, 5, 7, 1, "#b388ff"], [16, 13, 7, 1, "#b388ff"], [16, 5, 1, 9, "#b388ff"], [22, 5, 1, 9, "#b388ff"], [18, 8, 3, 3, "#ea80fc"], [11, 10, 2, 8, "#b388ff"]] }) },
   });
 
-  // 24x24 도트 + 1px 외곽선
+  // 24x24 도트: 큰 면마다 빛이 위왼쪽에서 오는 단계 음영(밝은 쪽은 따뜻하게, 어두운 쪽은 남보라로) + 주변 색을 머금은 1px 외곽선
+  const rgb = h => { h = h.replace("#", ""); if (h.length === 3) h = [...h].map(c => c + c).join(""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+  const mixc = (c, t, k) => c.map((v, i) => Math.round(v + (t[i] - v) * k));
+  const LIGHT = [255, 240, 200], SHADE = [22, 38, 72], INK = [11, 17, 28];
+  const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
   function sprite(key, color) {
     const k = key + color;
     if (cache[k]) return cache[k];
     const def = SPRITES[key] || SPRITES.buddy;
     const c = canvas(26, 26), g = c.getContext("2d");
-    for (const [x, y, w, h, col] of def.p) { g.fillStyle = col === "m" ? color : col; g.fillRect(x + 1, y + 1, w, h); }
+    for (const [x, y, w, h, col] of def.p) {
+      const base = col === "m" ? color : col;
+      g.fillStyle = base; g.fillRect(x + 1, y + 1, w, h);
+      // 반투명·어두운 표식·작은 조각은 그대로 둠
+      if (w < 4 || h < 4 || base.length > 7) continue;
+      const rc = rgb(base);
+      if (rc[0] * .3 + rc[1] * .6 + rc[2] * .1 < 55) continue;
+      g.fillStyle = css(mixc(rc, LIGHT, .24)); g.fillRect(x + 1, y + 1, w - 1, 1); g.fillRect(x + 1, y + 2, 1, h - 2);
+      g.fillStyle = css(mixc(rc, SHADE, .3)); g.fillRect(x + 2, y + h, w - 1, 1); g.fillRect(x + w, y + 1, 1, h - 1);
+    }
     const img = g.getImageData(0, 0, 26, 26), a = img.data.slice();
-    const solid = (x, y) => x >= 0 && x < 26 && y >= 0 && y < 26 && a[(y * 26 + x) * 4 + 3] > 0;
-    for (let y = 0; y < 26; y++) for (let x = 0; x < 26; x++)
-      if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) img.data.set([27, 20, 38, 255], (y * 26 + x) * 4);
+    const at = (x, y) => (y * 26 + x) * 4;
+    const solid = (x, y) => x >= 0 && x < 26 && y >= 0 && y < 26 && a[at(x, y) + 3] > 0;
+    for (let y = 0; y < 26; y++) for (let x = 0; x < 26; x++) {
+      if (solid(x, y)) continue;
+      // 이웃 색을 어둡게 섞은 외곽선. 발밑·몸 아래는 가장 짙게
+      const n = [[0, -1], [-1, 0], [1, 0], [0, 1]].find(([dx, dy]) => solid(x + dx, y + dy));
+      if (!n) continue;
+      const i = at(x + n[0], y + n[1]), under = n[1] === -1;
+      img.data.set([...mixc([a[i], a[i + 1], a[i + 2]], INK, under ? 1 : .82), 255], at(x, y));
+    }
     g.putImageData(img, 0, 0);
     return cache[k] = c;
   }
@@ -254,6 +274,12 @@ const Art = (() => {
     const c = canvas(w, h), g = c.getContext("2d");
     const r = (x, y, wd, ht, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(wd), Math.round(ht)); };
     b.sky.forEach((col, i) => r(0, i * ground / 3, w, ground / 3 + 1, col));
+    // 하늘 색 경계를 4x4 규칙 점무늬로 섞어 줄무늬 대신 부드러운 단계로
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    for (let i = 1; i < b.sky.length; i++) {
+      const y0 = Math.round(i * ground / 3) - 4;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < w; x++) if ((y + .5) / 8 * 16 > BAYER[(y % 4) * 4 + x % 4]) r(x, y0 + y, 1, 1, b.sky[i]);
+    }
     if (b.moon) { r(w * .68, 14, 12, 16, b.moon); r(w * .68 - 2, 16, 16, 12, b.moon); }
     if (b.mid === "fence" || b.mid === "city") for (let i = 0; i < w / 90 + 1; i++) { const x = i * 90 + noise(i) * 40, y = 10 + noise(i + 9) * 25; r(x, y, 28, 6, "#ffffffbb"); r(x + 6, y - 4, 14, 4, "#ffffffbb"); }
     // 원경: 계단형 언덕

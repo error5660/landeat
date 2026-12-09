@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>땅따먹기 편집기</title>
 <link rel="manifest" href="editor.webmanifest">
-<meta name="theme-color" content="#241d38">
+<meta name="theme-color" content="#131b2b">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   * { box-sizing: border-box; margin: 0; }
-  :root { --ink: #1b1426; --panel: #3b3355; --hi: #5a4f7d; --text: #fff7e6; --gold: #ffd54f; }
-  body { font: 14px/1.5 "Galmuri11", system-ui, sans-serif; background: #241d38; color: var(--text); }
+  :root { --ink: #0b111c; --panel: #2f4a63; --hi: #5b91a3; --text: #cfeae0; --gold: #ffd54f; }
+  body { font: 14px/1.5 "Galmuri11", system-ui, sans-serif; background: #131b2b; color: var(--text); }
   .px { image-rendering: pixelated; }
   #tools { position: fixed; right: 8px; bottom: 8px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 60vw; }
   #tools button { font-size: 12px; padding: 5px 8px; }
@@ -26,7 +26,7 @@
   button.on { outline: 3px solid var(--gold); outline-offset: -1px; }
   button.main { background: #d97a2b; --hi: #ffb35c; }
   button.danger { background: #8e3342; --hi: #c0525f; }
-  input, select, textarea { background: #241d38; box-shadow: inset 2px 2px 0 #00000066; border-color: #6d6190; padding: 5px 8px; width: 100%; }
+  input, select, textarea { background: #131b2b; box-shadow: inset 2px 2px 0 #00000066; border-color: #6d6190; padding: 5px 8px; width: 100%; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); }
   input[type=color] { height: 36px; padding: 2px; }
   header { position: sticky; top: 0; background: var(--ink); padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; z-index: 2; }
@@ -43,7 +43,7 @@
   label { display: flex; flex-direction: column; font-size: 12px; color: #d8cfe8; min-width: 0; }
   .wide { grid-column: 1 / -1; }
   .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
-  .item { border-bottom: 2px dashed #5a4f7d; padding-bottom: 10px; }
+  .item { border-bottom: 2px dashed #5b91a3; padding-bottom: 10px; }
   .item label { width: 130px; }
   .pick { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; padding: 6px; }
   .pick img { height: 48px; }
