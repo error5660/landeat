@@ -70,14 +70,13 @@
       <p class="row center"><button data-go="deck">편성 바꾸기</button><button id="start" class="primary">전투 시작</button></p>
       </div>
     </section>
-    <section id="page-deck" class="split" hidden>
-      <div class="pane"><div id="deck-filter" class="filter"></div><div class="units" id="chars"></div></div>
-      <aside class="side">
-        <h2 class="side-title">출전 덱 <span id="count"></span></h2>
+    <section id="page-deck" class="deckpage" hidden>
+      <div class="formation">
+        <div class="fhead"><h2>출전 덱 <span id="count"></span></h2><span id="deck-sum"></span></div>
         <div id="slots"></div>
-        <p class="hint">카드를 누르면 덱에 넣고, 한 번 더 누르면 빼요.</p>
-        <h2 class="side-title">기지 기술</h2><div id="skills"></div>
-      </aside>
+        <div class="skillbox"><h2>기지 기술</h2><div id="skills"></div></div>
+      </div>
+      <div class="pane"><div id="deck-filter" class="filter"></div><div class="units rows" id="chars"></div></div>
     </section>
     <section id="page-gacha" hidden>
       <div id="g-tabs" class="row center"></div>
@@ -94,6 +93,7 @@
     <section id="page-codex" class="split" hidden>
       <div class="pane">
         <div id="codex-tabs" class="row"><button data-tab="ally">아군</button><button data-tab="enemy">적</button></div>
+        <div id="codex-prog" class="prog"></div>
         <div id="codex-filter" class="filter"></div>
         <div id="codex-list" class="units"></div>
       </div>
