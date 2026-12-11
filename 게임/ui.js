@@ -2,11 +2,13 @@ const $ = s => document.querySelector(s);
 let D = GAME_DATA;
 const PREVIEW = new URLSearchParams(location.search).has("preview");   // 편집기의 초안 미리 해보기 (저장 안 함)
 const assets = {};   // id → Image 또는 Audio
-const CUR = ["xp", "gems", "mats"];
+const CUR = ["xp", "gems"];
 let synced = {};
 function snapshot() {
   const progress = Growth.state(user), delta = {};
   for (const k of CUR) { delta[k] = progress[k] - synced[k]; synced[k] = progress[k]; delete progress[k]; }
+  for (const k in Growth.MATS) if (progress.mats[k] !== synced.mats[k]) delta["mats." + k] = progress.mats[k] - synced.mats[k];
+  synced.mats = progress.mats; delete progress.mats;
   return [progress, delta];
 }
 async function useData(data, load) {
@@ -43,7 +45,8 @@ const portrait = def => assets[def.image]?.src ? Object.assign(new Image(), { sr
 // 화면 전환: home | stages | deck | gacha | grow
 const TITLES = { home: "땅따먹기", stages: "전투", deck: "편성", gacha: "모집", grow: "성장", codex: "도감" };
 let page = "home";
-const CHAPTERS = [["main", "메인 스토리", "castle", "순서대로 땅을 넓혀라"], ["explore", "지역 탐사", "cave", "진화 재료를 찾아라"], ["special", "특별 작전", "house", "특별한 전장"]];
+const chapterOf = s => s.chapter === 2 ? "main2" : s.mode;
+const CHAPTERS = [["main", "메인 스토리 1장", "castle", "순서대로 땅을 넓혀라"], ["main2", "메인 스토리 2장", "img_moon", "달을 삼킨 자"], ["explore", "지역 탐사", "cave", "진화 재료를 찾아라"], ["special", "특별 작전", "house", "특별한 전장"]];
 let chapter = null, focus = null;
 function go(name) {
   if (name === "stages" && page !== "deck") chapter = null;
@@ -71,17 +74,18 @@ function menu() {
   $("#title").textContent = page === "stages" && chapter ? CHAPTERS.find(c => c[0] === chapter)[1] : TITLES[page];
   $("#chapters").hidden = !!chapter; $("#stage-view").hidden = !chapter;
   $("#chapters").replaceChildren(...CHAPTERS.map(([mode, name, bg, text]) => {
-    const list = D.stages.filter(s => s.mode === mode);
+    const list = D.stages.filter(s => chapterOf(s) === mode), locked = list.length && !list.some(open);
     const b = make("button", "chapter", make("b", "", name), make("small", "", text),
-      make("span", "", list.length ? `${list.filter(s => user.clears[s.id]).length}/${list.length} 클리어` : "준비 중"));
-    b.disabled = !list.length;
+      make("span", "", locked ? "🔒 1장을 모두 깨면 열려요" : list.length ? `${list.filter(s => user.clears[s.id]).length}/${list.length} 클리어` : "준비 중"));
+    b.disabled = !list.length || locked;
     b.style.backgroundImage = `linear-gradient(#0b111c55, #0b111cdd), url(${Art.background(bg, 120, 150, 120).toDataURL()})`;
     b.onclick = () => { chapter = mode; const open_ = list.filter(open); pick.stage = (open_.find(s => !user.clears[s.id]) || open_.pop()).id; menu(); };
     return b;
   }));
-  const shown = D.stages.filter(s => s.mode === chapter);
-  if (chapter && !shown.some(s => s.id === pick.stage)) pick.stage = shown.find(open)?.id;
-  fill("#stages", shown, s => [make("span", "thumb"), make("b", "", (user.clears[s.id] ? "✔ " : open(s) ? "" : "🔒 ") + s.name),
+  const shown = D.stages.filter(s => chapterOf(s) === chapter);
+  if (chapter && !shown.some(s => s.id === pick.stage && open(s))) pick.stage = shown.find(open)?.id;
+  if (chapter === "explore") shown.sort((a, b) => open(b) - open(a));   // 오늘 열린 곳을 앞에
+  fill("#stages", shown, s => [make("span", "thumb", ...(s.reward.mats ? [Art.img(Art.mat(s.reward.mats.type), "px mat")] : [])), make("b", "", (!open(s) ? "🔒 " : user.clears[s.id] ? "✔ " : "") + s.name),
     make("small", "", s.difficulty ? "★".repeat(Math.max(0, Math.min(5, s.difficulty))) : "")], s => pick.stage === s.id, s => pick.stage = s.id);
   [...$("#stages").children].forEach((b, i) => {
     b.disabled = !open(shown[i]);
@@ -109,7 +113,7 @@ function menu() {
   $("#start").disabled = !pick.deck.length || !pick.stage;
 }
 // ---- 메인 로비: 헤더(레벨·재화), 배너(현재 스테이지), 소식 ----
-const NEWS = ["적 도감과 새 적 5종이 추가됐어요", "계정 초기화를 설정에서 할 수 있어요 (하루 3번)", "스테이지를 거듭 깰수록 경험치 보상이 줄어요"];
+const NEWS = ["메인 스토리 2장 '달을 삼킨 자' 40스테이지가 열렸어요", "출석 보상과 일일·주간·월간 미션이 생겼어요", "요일마다 다른 진화 재료 스테이지가 열려요"];
 // 숫자가 바뀌면 세어 올라가며 튐
 function tick(node, to) {
   const from = Number(node.dataset.v);
@@ -126,7 +130,7 @@ function header() {
   $("#lvnum").textContent = "Lv" + pl;
   $("#lvfill").style.width = user.playerXp % per / per * 100 + "%";
   $("#lv").title = `다음 레벨까지 ${per - user.playerXp % per} 경험치`;
-  tick($("#cur-gems"), user.gems); tick($("#cur-xp"), user.xp); tick($("#cur-mats"), user.mats);
+  tick($("#cur-gems"), user.gems); tick($("#cur-xp"), user.xp); for (const k in Growth.MATS) tick($("#cur-mat-" + k), user.mats[k]);
   const lead = D.characters.find(c => c.id === pick.deck[0]) || D.characters.find(c => Growth.owned(user, c));
   if (lead) $("#avatar").src = portrait(lead).src;
 }
@@ -137,12 +141,13 @@ function nextStory() {
 }
 function lobby() {
   const { main, stage, done } = nextStory(), cleared = main.filter(s => user.clears[s.id]).length, m = /^(\d+)\.\s*(.*)$/.exec(stage.name);
-  $("#story-chap").textContent = "메인 스토리";
+  $("#story-chap").textContent = `메인 스토리 ${stage.chapter || 1}장`;
   $("#story-name").textContent = m ? `스테이지 ${m[1]} · ${m[2]}` : stage.name;
   $("#story-fill").style.width = cleared / main.length * 100 + "%";
   $("#story-text").textContent = `메인 스토리 ${cleared} / ${main.length}${done ? " · 모두 클리어" : ""}`;
   $("#story-go").textContent = done ? "다시 도전" : "전투 시작"; $("#story-go").disabled = !pick.deck.length;
   $("#news").replaceChildren(...NEWS.map(t => make("li", "", t)));
+  questMenu();
   const slots = [...Array(8)].map((_, i) => {
     const c = D.characters.find(x => x.id === pick.deck[i]);
     const b = c ? make("button", "", portrait(c)) : make("button", "empty");
@@ -151,6 +156,43 @@ function lobby() {
   });
   $("#slots").replaceChildren(...slots);
 }
+// ---- 출석 · 미션 ----
+let questTab = "att";
+const PERIODS = [["att", "출석", ""], ["day", "일일", "매일 0시에 새로 시작해요"], ["week", "주간", "월요일 0시에 새로 시작해요"], ["month", "월간", "매달 1일에 새로 시작해요"]];
+const rewardText = r => [r.gems && `보석 ${r.gems}`, r.xp && `경험치 ${r.xp}`, ...Object.entries(r.mats || {}).map(([k, v]) => `${Growth.MATS[k]} ${v}`)].filter(Boolean).join(" · ");
+function questMenu() {
+  const att = Quest.attendance(user), ready = Quest.claimable(user);
+  const card = (id, text, hot) => { $(id + " small").textContent = text; $(id).classList.toggle("hot", hot); };
+  card("#open-att", att.ready ? "오늘 보상을 받으세요!" : "오늘은 받았어요", att.ready);
+  card("#open-mission", ready ? `받을 보상 ${ready}개!` : "일일 · 주간 · 월간", ready > 0);
+  $("#quest-tabs").replaceChildren(...PERIODS.map(([id, name]) => {
+    const n = id === "att" ? +att.ready : Quest.list(user, id).filter(m => m.ready).length;
+    const b = make("button", questTab === id ? "on" : "", name + (n ? ` (${n})` : ""));
+    b.setAttribute("aria-pressed", questTab === id);
+    b.onclick = () => { questTab = id; menu(); };
+    return b;
+  }));
+  const claim = (label, enabled, run) => {
+    const b = make("button", enabled ? "primary" : "", label);
+    b.disabled = !enabled; b.onclick = () => { Sound.sfx("upgrade"); grow(run); };
+    return b;
+  };
+  if (questTab === "att") {
+    $("#quest-note").textContent = `지금까지 ${att.total}일 출석. 하루 빠져도 이어서 받아요.`;
+    $("#quest-list").replaceChildren(...Quest.ATT.map((r, i) => {
+      const today = i === att.index, got = i < att.index || (today && !att.ready);
+      return make("div", "quest" + (today ? " today" : "") + (got ? " got" : ""),
+        make("span", "", make("b", "", `${i + 1}일차`), make("small", "", rewardText(r))),
+        today && att.ready ? claim("받기", true, () => Quest.checkIn(user)) : make("em", "", got ? "✓ 받음" : ""));
+    }));
+  } else {
+    $("#quest-note").textContent = PERIODS.find(x => x[0] === questTab)[2];
+    $("#quest-list").replaceChildren(...Quest.list(user, questTab).map(m => make("div", "quest" + (m.got ? " got" : ""),
+      make("span", "", make("b", "", m.name), make("small", "", rewardText(m.reward)), bar(m.have, m.goal)),
+      m.got ? make("em", "", "✓ 받음") : claim(m.ready ? "받기" : `${m.have}/${m.goal}`, m.ready, () => Quest.claim(user, questTab, m.id)))));
+  }
+}
+for (const [id, tab] of [["#open-att", "att"], ["#open-mission", "day"]]) $(id).onclick = () => { questTab = tab; menu(); $("#quest-dialog").showModal(); };
 $("#story-go").onclick = () => { pick.stage = nextStory().stage.id; start(); };
 $("#settings").onclick = () => $("#settings-dialog").showModal();
 function saveDeck() {
@@ -189,7 +231,7 @@ function growthMenu() {
       const c = Growth.char(user, d.id), ready = Growth.nextForm(D, user, d.id);
       return unitCard(d, n + 2, { extra: make("span", "umeter", Object.assign(make("i", ""), { style: `width:${Math.min(100, c.lv / cap * 100)}%` })), pic: portrait(Growth.grown(D, user, d)), on: focus === d.id, click: pick_(d.id),
         meta: [make("span", "lvl", `Lv${c.lv}${c.plus ? "+" + c.plus : ""}`), make("span", "star", "★".repeat(c.form))],
-        badge: ready && c.lv >= ready.lv && user.mats >= ready.mats ? "진화" : "" });
+        badge: ready && c.lv >= ready.lv && Growth.canPay(user, ready.mats) ? "진화" : "" });
     }));
 
   const hero = $("#hero");
@@ -225,9 +267,9 @@ function growthMenu() {
     make("div", "info", make("h2", "", grade, ` ${def.name}`), make("p", "stars", "★".repeat(c.form) + "☆".repeat(3 - c.form)),
       make("p", "lv", `Lv ${c.lv}${c.plus ? " +" + c.plus : ""}`), stat("체력", g.hp, top, next?.hp), stat("공격", g.atk, topAtk, next?.atk)),
     make("div", "buys",
-      buy("레벨 업", c.lv >= cap ? "레벨 제한" : `경험치 ${cost}`, c.lv >= cap || user.xp < cost, () => upgrade(() => Growth.levelUp(D, user, def.id), "LEVEL UP!")),
-      buy("최대 레벨업", up ? `Lv${c.lv + up}까지 · 경험치 ${user.xp - sim.xp}` : c.lv >= cap ? "레벨 제한" : "경험치 부족", !up, () => upgrade(() => { let ok = false; while (Growth.levelUp(D, user, def.id)) ok = true; return ok; }, `Lv${c.lv + up}!`), ""),
-      ...(n ? [buy(`${n.form}형태 진화`, `Lv${n.lv}${n.mats ? " · 재료 " + n.mats : ""}`, c.lv < n.lv || user.mats < n.mats, () => evolveShow(def), "evolve")] : []),
+      buy("레벨 업", c.lv >= cap ? "레벨 제한" : `경험치 ${cost}`, c.lv >= cap || user.xp < cost, () => upgrade(() => Growth.levelUp(D, user, def.id) && Quest.add(user, { lvup: 1 }), "LEVEL UP!")),
+      buy("최대 레벨업", up ? `Lv${c.lv + up}까지 · 경험치 ${user.xp - sim.xp}` : c.lv >= cap ? "레벨 제한" : "경험치 부족", !up, () => upgrade(() => { let n = 0; while (Growth.levelUp(D, user, def.id)) n++; return n > 0 && Quest.add(user, { lvup: n }); }, `Lv${c.lv + up}!`), ""),
+      ...(n ? [buy(`${n.form}형태 진화`, `Lv${n.lv}${Object.entries(n.mats).map(([k, v]) => ` · ${Growth.MATS[k]} ${user.mats[k]}/${v}`).join("")}`, c.lv < n.lv || !Growth.canPay(user, n.mats), () => evolveShow(def), "evolve")] : []),
       ...(c.dup ? [buy("+강화", `중복 ${c.dup}`, c.plus >= D.config.growth.maxPlus, () => upgrade(() => Growth.usePlus(D, user, def.id), "+1!"), ""),
         buy("교환", `경험치 +${D.config.gacha.exchange[def.grade]}`, false, () => upgrade(() => Growth.exchange(D, user, def.id), "경험치!"), "")] : [])));
   hero.querySelector(".stage-box img").classList.add("portrait");
@@ -407,7 +449,7 @@ function bannerFrame(now) {
 }
 function gacha(n) {
   let got = null;
-  grow(() => !!(got = Growth.pull(D, user, n, Math.random, bannerId)));
+  grow(() => !!(got = Growth.pull(D, user, n, Math.random, bannerId)) && Quest.add(user, { pull: n }));
   if (!got) return menu();
   $("#results").replaceChildren(...got.map((r, i) => {
     const li = make("li", "", portrait(r.def), make("b", "", r.def.name), make("small", "", r.def.grade));
@@ -473,7 +515,7 @@ function overlay(title) {
   $("#over").replaceChildren(panel); $("#over").hidden = false;
   if (!B.result) el(panel, "전투 재개", () => { paused = false; $("#over").hidden = true; });
   el(panel, "전투 재시작", start);
-  el(panel, "나가기", () => { B = null; $("#battle").hidden = true; $("#menu").hidden = false; const mode = D.stages.find(s => s.id === pick.stage)?.mode; go("stages"); chapter = mode; menu(); });
+  el(panel, "나가기", () => { B = null; $("#battle").hidden = true; $("#menu").hidden = false; const mode = chapterOf(D.stages.find(s => s.id === pick.stage) || {}); go("stages"); chapter = mode; menu(); });
 }
 
 const sec = t => Math.ceil(t) + "초";
@@ -540,13 +582,15 @@ function loop(now) {
       for (const x of B.fx) if (!old.has(x)) play(x.sound);
       if (B.result) play(D.config.sounds?.[B.result]);
       let got = "";
+      if (B.result) Quest.add(user, { kill: B.kills, boss: B.bossKills, win: +(B.result === "win"), mat: +(B.result === "win" && !!B.stage.reward.mats) });
+      if (B.result === "lose") { const [progress, delta] = snapshot(); if (account) save(() => account.saveProgress(progress, delta)); }
       if (B.result === "win") {
         const id = B.stage.id, prior = user.clears[id] || 0;
         const before = D.characters.filter(c => Growth.owned(user, c));
         user.clears[id] = prior + 1;
-        const r = Growth.reward(D, user, B.stage, prior), [progress, delta] = snapshot();
+        const r = Growth.reward(D, user, B.stage, prior, Math.random, { hp: B.ally.hp / B.ally.max, time: B.time }), [progress, delta] = snapshot();
         const fresh = D.characters.filter(c => Growth.owned(user, c) && !before.includes(c)).map(c => c.name);
-        got = `${fresh.length ? " 새 캐릭터: " + fresh.join(", ") + " ·" : ""}${r.gems ? " 보석 +" + r.gems + " ·" : ""} 경험치 +${r.xp}${r.mats ? " · 진화 재료 +" + r.mats : ""}`;
+        got = `${fresh.length ? " 새 캐릭터: " + fresh.join(", ") + " ·" : ""}${r.gems ? " 보석 +" + r.gems + " ·" : ""} 경험치 +${r.xp}${Object.entries(r.mats).map(([k, v]) => ` · ${Growth.MATS[k]} +${v}`).join("")}${r.bonus ? ` (실력 보너스 +${r.bonus})` : ""}`;
         if (account) save(() => account.recordClear(id, progress, delta));
       }
       if (B.result) Juice.wipe(() => {
@@ -568,6 +612,7 @@ addEventListener("pointerdown", e => { if (e.target.closest?.("#menu button:not(
 $("#back").onclick = back;
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go));
 document.querySelectorAll("[data-icon]").forEach(n => n.src = Art.icon(n.dataset.icon).toDataURL());
+document.querySelectorAll("[data-mat]").forEach(n => n.src = Art.mat(n.dataset.mat).toDataURL());
 document.querySelectorAll("[data-big]").forEach(n => n.getContext("2d").drawImage(Art.big(n.dataset.big), 0, 0));
 $("#wallet").onclick = () => !paused && Sound.sfx(B.upgradeWallet() ? "upgrade" : "deny");
 $("#skill").onclick = () => !paused && Sound.sfx(B.useSkill() ? "skill" : "deny");
@@ -627,6 +672,7 @@ async function signedIn(u) {
     if (data) {
       // 재화 필드가 없는 예전 계정은 증감 저장 전에 현재 값을 먼저 기록
       const full = Growth.state(data), missing = CUR.filter(k => data[k] === undefined);
+      if (typeof data.mats !== "object") missing.push("mats");   // 숫자였던 재료는 5종 형태로 먼저 저장
       if (missing.length) await account.saveProgress(Object.fromEntries(missing.map(k => [k, full[k]])), {});
       enter(data);
     } else screen("처음 오셨네요. 닉네임을 정해 주세요", "nickform");
@@ -689,10 +735,10 @@ $("#nickform").onsubmit = async e => {
 if (PREVIEW) {
   const local = JSON.parse(localStorage.getItem("ttang-draft") || "null");
   useData(local?.data || GAME_DATA, id => local?.assets[id]).then(() => enter({   // 전부 해금·보유
-    clears: Object.fromEntries(D.stages.map(s => [s.id, 1])), chars: Object.fromEntries(D.characters.map(c => [c.id, { own: true }])), xp: 100000, gems: 100000, mats: 100 })).then(() => {
+    clears: Object.fromEntries(D.stages.map(s => [s.id, 1])), chars: Object.fromEntries(D.characters.map(c => [c.id, { own: true }])), xp: 100000, gems: 100000, mats: { leaf: 100, fire: 100, water: 100, shadow: 100, crown: 100 } })).then(() => {
     const stage = new URLSearchParams(location.search).get("stage");
     const found = D.stages.find(s => s.id === stage);
-    if (found) { go("stages"); chapter = found.mode; pick.stage = stage; menu(); }
+    if (found) { go("stages"); chapter = chapterOf(found); pick.stage = stage; menu(); }
   });
 } else if (!FIREBASE_CONFIG) enter({});
 else createAccount(FIREBASE_CONFIG).then(a => { account = a; a.onUser(signedIn); })

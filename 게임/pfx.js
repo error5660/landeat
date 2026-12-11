@@ -54,6 +54,11 @@ const PFX = (() => {
     space4:   { muzzle: { id: "projectiles/muzzle-smg", life: .6 }, hit: "impacts/hit-spark" },
     space5:   { heal: { id: "holy/heal", opts: { palette: ["#0b3d3a", "#1b7f79", "#33c9b8", "#9bf5e6", "#ffffff"] } } },
     space6:   { hit: { id: "fire/meteor", speed: 2.6 } },
+    haenyeo:  { hit: { id: "water/splash", speed: 2 } },
+    hunter:   { hit: "impacts/bullet-impact" },
+    bungeo:   { hit: { id: "ice/snowflake-burst", speed: 2 } },
+    camel:    { hit: "impacts/heavy-landing" },
+    tteok:    { heal: "holy/heal" },
     space7:   { hit: { id: "arcane/time-stop", speed: 2 } },
   };
   const norm = v => v && (typeof v === "string" ? { id: v } : v);

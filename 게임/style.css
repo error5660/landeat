@@ -151,7 +151,8 @@ dialog ul { list-style: none; padding: 0; line-height: 1.8; margin-bottom: 10px;
   #menu header { padding: 6px 8px; gap: 6px; }
 }
 @media (max-height: 460px) { #hero-scene { height: 38dvh; margin-bottom: 10px; } #tiles { margin-bottom: 10px; } .info-card { min-height: 70px; } }
-#chapters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+#chapters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 600px) { #chapters { grid-template-columns: repeat(2, 1fr); } }
 .chapter { height: clamp(180px, 58dvh, 360px); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; background-size: cover; image-rendering: pixelated; text-shadow: 2px 2px 0 var(--ink); word-break: keep-all; }
 .chapter b { font-size: clamp(17px, 3vw, 26px); }
 .chapter span { color: var(--gold); }
@@ -429,3 +430,20 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
   .formation #skills .card { padding: 2px 6px; } .units.rows { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .rpic { width: 44px; height: 44px; } .rcard { grid-template-columns: 44px minmax(0, 1fr) repeat(4, auto); gap: 6px; }
 }
+
+/* 진화 재료 */
+.cur.mats { gap: 2px; } .cur.mats b { min-width: 1ch; margin-right: 5px; } .cur.mats b:last-child { margin-right: 0; }
+.thumb { position: relative; } .thumb .mat { position: absolute; right: 3px; bottom: 3px; width: 28px; height: 28px; }
+@media (max-width: 760px), (max-height: 460px) { .cur.mats b { font-size: 11px; margin-right: 2px; } #hud .cur.mats img { width: 12px; height: 12px; } }
+
+/* 출석 · 미션 */
+.info-card.hot { box-shadow: 0 0 0 3px var(--gold); } .info-card.hot small { color: var(--gold); }
+#quest-dialog { width: min(480px, 94vw); padding: 12px; }
+#quest-tabs button.on { background: #5b91a3; color: #fff; }
+#quest-note { text-align: center; font-size: 12px; margin: 8px 0; }
+#quest-list { display: grid; gap: 6px; margin-bottom: 10px; }
+.quest { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; background: #1f3145; border: 2px solid var(--ink); }
+.quest > span { flex: 1; display: grid; gap: 2px; } .quest small { color: var(--gold); }
+.quest.today { border-color: var(--gold); } .quest.got { opacity: .55; }
+.quest button { min-width: 72px; } .quest em { font-style: normal; font-size: 12px; }
+.quest .meter i { background: linear-gradient(#d5eee6, #5b91a3); }

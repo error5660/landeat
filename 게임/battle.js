@@ -273,7 +273,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     const split = [];
     B.units = B.units.filter(u => {
       if (u.hp > 0) return true;
-      if (u.side === "enemy") { B.money = Math.min(walletMax(), B.money + u.def.bounty); if (u.def.split) split.push(u); }
+      if (u.side === "enemy") { B.kills = (B.kills || 0) + 1; if (u.def.boss) B.bossKills = (B.bossKills || 0) + 1; B.money = Math.min(walletMax(), B.money + u.def.bounty); if (u.def.split) split.push(u); }
       return false;
     });
     for (const u of split) {                            // 분열: 처치된 자리에서 즉시 새 개체 (분열체는 다시 분열하지 않음)

@@ -223,9 +223,9 @@ if (typeof document !== "undefined") {
   }
 
   function rewardFields(r) {
-    const m = r.mats || { chance: 0, count: 0 };
-    const mats = [field(m, "chance", "진화 재료 확률 (0~1)"), field(m, "count", "진화 재료 개수")];
-    mats.forEach(f => f.addEventListener("change", () => { r.mats = { chance: m.chance || 0, count: m.count || 0 }; keep(); }));
+    const m = r.mats || { type: "leaf", count: 0 };
+    const mats = [field(m, "type", "진화 재료 종류", "text", Object.entries(Growth.MATS)), field(m, "count", "진화 재료 개수")];
+    mats.forEach(f => f.addEventListener("change", () => { if (m.count > 0) r.mats = { type: m.type || "leaf", count: m.count }; else delete r.mats; keep(); }));
     return [field(r, "gems", "보석"), field(r, "xpMin", "경험치 최소 (비우면 고정)"), field(r, "xp", "경험치 (최대)"), field(r, "playerXp", "플레이어 경험치"), ...mats];
   }
 
@@ -256,7 +256,7 @@ if (typeof document !== "undefined") {
   const LABELS = { juice: "손맛 연출 (on 1=켜짐 0=꺼짐)", press: "버튼 눌림", shrink: "줄어드는 %", drop: "내려가는 px", ms: "시간(ms)", hpGhost: "딜레이 체력바", wait: "잔상 대기(ms)", popup: "팝업 바운스", peak: "최대 크기 %", openMs: "열릴 때(ms)", closeMs: "닫힐 때(ms)", stagger: "순차 등장", gap: "간격(ms)", jitter: "간격 무작위 ±%", rise: "올라오는 px", spin: "회전 도", scale: "시작 크기 %", maxMs: "전체 최대(ms)", wipe: "와이프", slant: "기울기 %", on: "켜기(1/0)", speed: "전투 속도 배수", field: "전장 길이", playerBase: "아군 기지", hp: "체력", hpPerLevel: "플레이어 레벨당 체력", wallet: "지갑(전투 자원)", start: "시작값", max: "최대치", regen: "초당 충전",
     levels: "단계 수", maxPerLevel: "단계당 최대치", regenPerLevel: "단계당 충전", upCost: "강화 비용", upCostPerLevel: "단계당 비용 증가", growth: "성장", maxLevel: "최대 레벨",
     maxPlus: "최대 +레벨", plusRate: "+1당 증가율", cost: "비용", costPerLevel: "레벨당 비용 증가", segments: "성장 구간", upTo: "이 레벨까지", rate: "레벨당 증가율",
-    evolution: "진화", forms: "형태", lv: "필요 레벨", mats: "필요 재료", hpMult: "체력 배수", atkMult: "공격 배수", gacha: "가차", rates: "등급별 확률(%)", exchange: "중복 교환 경험치",
+    evolution: "진화", forms: "형태", lv: "필요 레벨", mats: "필요 재료", crown: "전설·리텍 추가 왕관석", hpMult: "체력 배수", atkMult: "공격 배수", gacha: "가차", rates: "등급별 확률(%)", exchange: "중복 교환 경험치",
     player: "플레이어", xpPerLevel: "레벨당 필요 경험치", xpPerCharLevel: "캐릭터 레벨업당 경험치", caps: "레벨 제한표 (1번=플레이어 레벨, 2번=캐릭터 제한)", power: "영구 파워업", add: "단계당 증가", repeat: "반복 보상", decay: "클리어 1회당 경험치 감소율 (0.08=8%)", min: "최소 배수 (0.3=30%)" };
   // 숫자 설정은 구조를 따라 입력칸을 만듦
   function tree(obj, title) {
@@ -321,13 +321,17 @@ if (typeof document !== "undefined") {
   function userForm(u) {
     const amounts = {};
     const change = async sign => {
-      const wanted = ["gems", "xp", "mats"].filter(k => amounts[k] >= 1);
+      const wanted = ["gems", "xp", ...Object.keys(Growth.MATS)].filter(k => amounts[k] >= 1);
       if (!wanted.length) return say("수량을 입력해 주세요");
       if (!confirm(`${u.nickname}에게 ${sign > 0 ? "지급" : "회수"}할까요?`)) return;
       try {
         // 최신 값을 다시 읽고 바꿈
         const now = (await account.users()).find(x => x.uid === u.uid), values = {};
-        for (const k of wanted) values[k] = Math.max(0, (now[k] ?? (k === "gems" ? 300 : 0)) + sign * Math.floor(amounts[k]));
+        const have = Growth.state(now).mats;
+        for (const k of wanted) {
+          if (k in Growth.MATS) (values.mats ||= have)[k] = Math.max(0, have[k] + sign * Math.floor(amounts[k]));
+          else values[k] = Math.max(0, (now[k] ?? (k === "gems" ? 300 : 0)) + sign * Math.floor(amounts[k]));
+        }
         await account.adminSet(u.uid, values);
         Object.assign(u, now, values); render(); say("반영했습니다. 유저가 다시 접속하면 보입니다");
       } catch (e) { console.error(e); say("실패: " + (e.code || e.message)); }
@@ -336,8 +340,8 @@ if (typeof document !== "undefined") {
     const lines = (...t) => t.map(x => make("p", { className: "wide", textContent: x }));
     const input = (k, label) => { const i = make("input", { type: "number", min: 1 }); i.oninput = () => amounts[k] = i.valueAsNumber; return make("label", {}, label, i); };
     return [
-      group(u.nickname || "(이름 없음)", ...lines(`보석 ${u.gems ?? 300} · 경험치 ${u.xp || 0} · 진화 재료 ${u.mats || 0} · 플레이어 경험치 ${u.playerXp || 0}`, `uid: ${u.uid}`)),
-      group("재화 지급·회수", input("gems", "보석"), input("xp", "경험치"), input("mats", "진화 재료"), bar(button("지급", () => change(1), "main"), button("회수", () => change(-1), "danger"))),
+      group(u.nickname || "(이름 없음)", ...lines(`보석 ${u.gems ?? 300} · 경험치 ${u.xp || 0} · ${Object.entries(Growth.state(u).mats).map(([k, v]) => `${Growth.MATS[k]} ${v}`).join(" · ")} · 플레이어 경험치 ${u.playerXp || 0}`, `uid: ${u.uid}`)),
+      group("재화 지급·회수", input("gems", "보석"), input("xp", "경험치"), ...Object.entries(Growth.MATS).map(([k, n]) => input(k, n)), bar(button("지급", () => change(1), "main"), button("회수", () => change(-1), "danger"))),
       group("캐릭터", ...lines(...Object.entries(u.chars || {}).map(([id, c]) => `${name(D.characters, id)} Lv${c.lv || 1}+${c.plus || 0} · ${c.form || 1}형태 · 중복 ${c.dup || 0}${c.own ? " · 가차 획득" : ""}`), "시작·클리어 보상 캐릭터는 자동 보유")),
       group("진행", ...lines(...Object.entries(u.clears || {}).map(([id, n]) => `${name(D.stages, id)}: ${n}회 클리어`), `출전 덱: ${(u.deck || []).map(id => name(D.characters, id)).join(", ")}`, `계정 초기화 기록: ${(u.resets || []).length}번 (24시간 안: ${recentResets(u.resets).length}번)`)),
     ];

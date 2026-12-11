@@ -4,6 +4,7 @@
 const NICK_RE = /^[가-힣a-zA-Z0-9]{2,10}$/;
 // 메인 스토리(mode "main")는 앞의 것을 깨야 열림. 지역 탐사·특별 작전은 항상 열림
 function isOpen(stages, stage, clears) {
+  if (stage.days && !stage.days.includes(new Date().getDay())) return false;   // 요일 스테이지
   if (stage.mode !== "main") return true;
   const main = stages.filter(s => s.mode === "main"), i = main.indexOf(stage);
   return i === 0 || clears[main[i - 1].id] > 0;
@@ -71,7 +72,7 @@ function migrate(base, data) {
         // 8 미만: 라이스트뤼고네스·버즈를 일반 → 상시 모집(희귀·영웅)으로
         ...(v < 8 && b && ["lais", "buzz"].includes(c.id) ? structuredClone(Object.fromEntries(["grade", "cost", "cooldown", "hp", "atk", "range", "interval", "speed", "mez", "forms", "desc"].map(k => [k, b[k]]))) : {}) }; });
     const stages = addStages(base, data).map(s => { const b = old && base.stages.find(x => x.id === s.id); return b && /^s(\d+)$/.test(s.id) && +s.id.slice(1) >= 8 ? { ...s, reward: structuredClone(b.reward), first: structuredClone(b.first) } : s; });
-    return { ...data, version: base.version, config: { ...data.config, ...(old ? { repeat: base.config.repeat } : {}) }, enemies: addMissing(base.enemies, data.enemies), characters, stages };
+    return { ...data, version: base.version, config: { ...data.config, ...(old ? { repeat: base.config.repeat } : {}), ...(v < 9 ? { evolution: structuredClone(base.config.evolution) } : {}) }, enemies: addMissing(base.enemies, data.enemies), characters, stages: dropCave(stages) };
   }
   const enemies = data.enemies.map(e => ({ ...Object.fromEntries(["desc", "ability", "look", "boss"].filter(k => byId(base.enemies, e.id)?.[k] !== undefined).map(k => [k, byId(base.enemies, e.id)[k]])), ...e }));
   for (const e of base.enemies) if (!byId(enemies, e.id)) enemies.push(structuredClone(e));
@@ -84,8 +85,10 @@ function migrate(base, data) {
     return out;
   });
   const stages = data.stages.map(s => { const b = byId(base.stages, s.id); return b ? { ...s, reward: structuredClone(b.reward), first: structuredClone(b.first) } : s; });
-  return { ...data, version: base.version, enemies, characters: addMissing(base.characters, characters), stages: addStages(base, { ...data, stages }) };
+  return { ...data, version: base.version, enemies, characters: addMissing(base.characters, characters), config: { ...data.config, evolution: structuredClone(base.config.evolution) }, stages: dropCave(addStages(base, { ...data, stages })) };
 }
+// 9 미만: 진화의 동굴은 요일 재료 스테이지로 대체
+const dropCave = list => list.filter(s => s.id !== "e1");
 // 코드에 새로 생긴 캐릭터를 게시본에 추가
 const addMissing = (base, list) => [...list, ...base.filter(x => !list.some(y => y.id === x.id)).map(x => structuredClone(x))];
 // 코드에 새로 생긴 스테이지를 게시본에 추가 (메인은 마지막 메인 스테이지 뒤, 나머지는 끝)

@@ -34,7 +34,7 @@
       <div id="lv"><span><b id="who"></b> <em id="lvnum"></em></span><div class="meter"><i id="lvfill"></i></div></div>
       <span class="cur" title="보석"><img class="px" data-icon="gem" alt="보석"><b id="cur-gems"></b></span>
       <span class="cur" title="경험치 재화"><img class="px" data-icon="star" alt="경험치"><b id="cur-xp"></b></span>
-      <span class="cur" title="성장 재료"><img class="px" data-icon="cube" alt="재료"><b id="cur-mats"></b></span>
+      <span class="cur mats" title="진화 재료"><img class="px" data-mat="leaf" alt="새싹석" title="새싹석"><b id="cur-mat-leaf"></b><img class="px" data-mat="fire" alt="불씨석" title="불씨석"><b id="cur-mat-fire"></b><img class="px" data-mat="water" alt="물방울석" title="물방울석"><b id="cur-mat-water"></b><img class="px" data-mat="shadow" alt="그림자석" title="그림자석"><b id="cur-mat-shadow"></b><img class="px" data-mat="crown" alt="왕관석" title="왕관석"><b id="cur-mat-crown"></b></span>
       <button id="settings" aria-label="설정"><img class="px" data-icon="gear" alt=""></button>
     </div>
   </header>
@@ -58,8 +58,8 @@
         <button data-go="codex" style="--c:#b8862b;--hi:#e0b25c"><canvas data-big="codex" class="px" width="20" height="20"></canvas><b>도감</b><small>아군과 적 캐릭터 확인하기</small></button>
       </nav>
       <div id="cards">
-        <button class="info-card" disabled><img class="px" data-icon="lock" alt=""><b>오늘의 임무</b><small>준비 중</small></button>
-        <button class="info-card" disabled><img class="px" data-icon="lock" alt=""><b>출석 보상</b><small>준비 중</small></button>
+        <button class="info-card" id="open-mission"><b>미션</b><small></small></button>
+        <button class="info-card" id="open-att"><b>출석 보상</b><small></small></button>
         <div class="info-card news"><b>업데이트 소식</b><ul id="news"></ul></div>
       </div>
     </section>
@@ -104,6 +104,12 @@
       <aside class="side" id="hero"></aside>
     </section>
   </main>
+  <dialog id="quest-dialog" aria-label="출석과 미션">
+    <div id="quest-tabs" class="row center"></div>
+    <p id="quest-note"></p>
+    <div id="quest-list"></div>
+    <form method="dialog"><button>닫기</button></form>
+  </dialog>
   <dialog id="settings-dialog" aria-label="설정">
     <h2>설정</h2>
     <div class="set-list">
@@ -149,6 +155,7 @@
 <script src="battle.js"></script>
 <script src="firebase-config.js"></script>
 <script src="growth.js"></script>
+<script src="quest.js"></script>
 <script src="account.js"></script>
 <script src="art.js"></script>
 <script src="pfx.js"></script>

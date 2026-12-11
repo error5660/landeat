@@ -1,7 +1,17 @@
 // 성장 규칙만 담당 (화면 없음). 진행 상태: {xp, gems(가차 재화), mats, playerXp, chars:{id:{lv,plus,form,dup,own}}, power:{max,regen}}
 const Growth = (() => {
+  // 진화 재료 5종. 예전 계정의 숫자 재료 1개는 네 가지 색 4개씩으로 바꿈
+  const MATS = { leaf: "새싹석", fire: "불씨석", water: "물방울석", shadow: "그림자석", crown: "왕관석" };
+  const mats = m => {
+    const old = typeof m === "number" ? m * 4 : 0;
+    return { leaf: old, fire: old, water: old, shadow: old, crown: 0, ...(typeof m === "object" ? m : {}) };
+  };
+  // 캐릭터가 진화할 때 쓰는 색: 역할로 정함 (캐릭터에 mat 을 적으면 그 값)
+  const matOf = def => def.mat || (/방어|방패/.test(def.role) ? "leaf" : /돌격/.test(def.role) ? "fire" : /메즈|지원|특수형/.test(def.role) ? "shadow" : "water");
+  const canPay = (u, need) => Object.entries(need).every(([k, n]) => u.mats[k] >= n);
   // 저장 문서에 없는 값은 기본값 (4단계 이전 계정 포함)
-  const state = u => ({ xp: u.xp || 0, gems: u.gems ?? 300, mats: u.mats || 0, playerXp: u.playerXp || 0,
+  const state = u => ({ xp: u.xp || 0, gems: u.gems ?? 300, mats: mats(u.mats), playerXp: u.playerXp || 0,
+    quest: structuredClone(u.quest || {}),
     chars: structuredClone(u.chars || {}), power: { max: 0, regen: 0, ...u.power } });
   const char = (u, id) => ({ lv: 1, plus: 0, form: 1, dup: 0, ...u.chars[id] });
   const playerLevel = (D, u) => 1 + Math.floor(u.playerXp / D.config.player.xpPerLevel);
@@ -92,12 +102,15 @@ const Growth = (() => {
   // 다음 진화 조건 (3형태면 null)
   function nextForm(D, u, id) {
     const form = char(u, id).form + 1, e = D.config.evolution.forms[form];
-    return e ? { form, lv: e.lv, mats: e.mats } : null;
+    if (!e) return null;
+    const def = D.characters.find(d => d.id === id);
+    const need = e.mats ? { [matOf(def)]: e.mats, ...(e.crown && ["전설", "리텍"].includes(def.grade) ? { crown: e.crown } : {}) } : {};
+    return { form, lv: e.lv, mats: need };
   }
   function evolve(D, u, id) {
     const c = char(u, id), n = nextForm(D, u, id);
-    if (!n || c.lv < n.lv || u.mats < n.mats) return false;
-    u.mats -= n.mats;
+    if (!n || c.lv < n.lv || !canPay(u, n.mats)) return false;
+    for (const [k, v] of Object.entries(n.mats)) u.mats[k] -= v;
     u.chars[id] = { ...c, form: n.form };
     return true;
   }
@@ -111,16 +124,22 @@ const Growth = (() => {
   }
   // prior=이 스테이지를 이미 깬 횟수. 0이면 첫 클리어(stage.first 도 받음). 반복할수록 경험치 보상이 줄어듦
   // 경험치는 xpMin~xp 사이 무작위 (xpMin 이 없으면 고정)
-  function reward(D, u, stage, prior, rand = Math.random) {
-    const got = { xp: 0, gems: 0, playerXp: 0, mats: 0 }, first = prior === 0;
+  // perf={hp: 남은 아군 기지 비율, time: 걸린 초}. stage.bonus 조건을 지킬 때마다 재료 +1
+  function reward(D, u, stage, prior, rand = Math.random, perf) {
+    const got = { xp: 0, gems: 0, playerXp: 0 }, got_mats = {}, first = prior === 0;
     const rep = D.config.repeat || { decay: 0, min: 1 }, k = first ? 1 : Math.max(rep.min, 1 - rep.decay * prior);
     for (const r of [stage.reward, first && stage.first]) {
       if (!r) continue;
       const xp = r.xpMin < r.xp ? r.xpMin + Math.floor(rand() * (r.xp - r.xpMin + 1)) : r.xp || 0;
       got.xp += Math.round(xp * k); got.playerXp += Math.round((r.playerXp || 0) * k); got.gems += r.gems || 0;
-      if (r.mats && rand() < r.mats.chance) got.mats += r.mats.count;
+      if (r.mats && MATS[r.mats.type] && r.mats.count) got_mats[r.mats.type] = (got_mats[r.mats.type] || 0) + r.mats.count;
     }
     for (const key in got) u[key] += got[key];
+    const type = stage.reward?.mats?.type, b = stage.bonus;
+    got.bonus = type && b && perf ? (perf.hp >= b.hp) + (perf.time <= b.time) : 0;
+    if (got.bonus) got_mats[type] += got.bonus;
+    for (const [k, v] of Object.entries(got_mats)) u.mats[k] += v;
+    got.mats = got_mats;
     // 캐릭터 지급: 이 스테이지를 깰 때마다 아직 없는 캐릭터를 확률로 얻음
     // 연속으로 못 얻은 횟수(miss)가 dropPity 에 닿으면 다음 클리어에서 확정
     got.chars = D.characters.filter(c => c.dropStage === stage.id && !owned(u, c)).filter(c => {
@@ -130,6 +149,6 @@ const Growth = (() => {
     }).map(c => c.id);
     return got;
   }
-  return { state, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, mult, grown, battleData, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
+  return { MATS, matOf, canPay, state, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, mult, grown, battleData, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
 })();
 if (typeof module !== "undefined") module.exports = Growth;

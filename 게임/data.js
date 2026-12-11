@@ -8,7 +8,7 @@
 //   특수 능력(있는 것만): split{into,count} 처치 시 분열 / burrow{every,time,speed,ready} 땅굴 이동 / heal{every,radius,count,rate} 치료
 //   attack "shell"(band 구간 안 아군 밀집 지점에 splash 반경 포격, shell{delay} 조준 시간) / smash{every,mult,radius,push,delay} n번째 공격 대신 강타
 // 진화 형태별 추가 효과: 캐릭터 forms:{2|3:{hpMult,atkMult,color,mez}} (없으면 config.evolution.forms 값)
-// 스테이지 보상 reward:{xpMin~xp(경험치 재화, 이 사이 무작위), playerXp, gems?, mats?:{chance,count}(진화 재료)}, first:{gems...}(첫 클리어에만 추가)
+// 스테이지 보상 reward:{xpMin~xp(경험치 재화, 이 사이 무작위), playerXp, gems?, mats?:{type,count}(진화 재료: leaf·fire·water·shadow·crown)}, days?:[요일 0=일~6=토](그 요일에만 열림), bonus?:{hp,time}(기지 체력 비율 이상·초 이내로 깨면 재료 +1씩), first:{gems...}(첫 클리어에만 추가)
 //   config.repeat: 이미 클리어한 횟수가 늘수록 경험치 보상이 줄어듦
 // 스테이지: mode("main" 메인 스토리=순서대로 | "explore" 지역 탐사 | "special" 특별 작전=자유), baseHp(적 기지), limit(동시에 살아있는 아군 수), waves:[{enemy,at,count,every,hpMult,atkMult}]
 // 편집기에서 추가: size(그림 크기 배수), desc, image·sound(assets 문서 id), 스테이지 desc/difficulty/allyHp/first(첫 클리어 추가 보상), waves[].baseBelow(적 기지 %), config.sounds
@@ -21,8 +21,115 @@ const MZ = {
   disable: (chance, duration) => ({ type: "disable", chance, duration }),
   push: (chance, value) => ({ type: "push", chance, value }),
 };
+// ---- 2장 · 달을 삼킨 자 (41~80): 다섯 지역 × 8, 지역의 마지막은 보스 ----
+// [이름, 배경, 나오는 적..., 설명]. 적마다 기본 출현 방식(CH2_WAVE)이 있고, 스테이지 세기는 CH2_POWER 한 숫자로 정함
+// CH2_POWER 는 자동 전투로 맞춘 값: 41번은 Lv20, 80번은 Lv60·2형태 덱이 겨우 깨는 세기
+const CH2_WAVE = { // 적: [마릿수, 간격(초), 첫 등장(초)]
+  slime: [30, 4, 3], rat: [24, 5, 4], crow: [12, 9, 14], boar: [10, 11, 16], frog: [8, 12, 18], golem: [3, 25, 40], ghost: [10, 10, 15], witch: [5, 17, 30], jammer: [5, 15, 25],
+  medic: [3, 20, 45], gunner: [4, 20, 35], shieldbearer: [5, 18, 20], flagger: [2, 30, 50], sniper: [3, 25, 55], mole: [6, 14, 20], twin: [10, 10, 10],
+  crab: [6, 15, 12], jelly: [7, 13, 18], monkey: [22, 5, 4], shaman: [3, 22, 35], yeti: [4, 19, 25], snowman: [9, 10, 8], scorpion: [8, 12, 15], mummy: [11, 9, 6], rabbit: [24, 4.5, 3], ufo: [3, 22, 45],
+  kraken: [1, 0, 35], flytrap: [1, 0, 35], frost: [1, 0, 35], pharaoh: [1, 0, 35], eclipse: [1, 0, 40],
+};
+const CH2_STAGES = [
+  // 첫째 지역: 안개 바다
+  ["부서진 부두", "img_sunset", "slime rat crab", "대왕이 쓰러진 뒤 달이 검게 변했습니다. 단서를 쫓아 바다를 건넙니다. 갑옷게의 등딱지는 꾸준히 두드려야 깨집니다."],
+  ["백사장 상륙", "img_beach", "slime crab crow", "상륙 지점을 확보하세요. 까마귀가 앞줄 너머를 노립니다."],
+  ["물 빠진 갯벌", "img_beach", "slime frog crab", "두꺼비의 독에 느려지면 갑옷게를 뚫기 어렵습니다."],
+  ["해파리 만", "img_reef", "rat jelly crab", "전기 해파리가 처음 등장합니다. 감전되기 전에 붙어서 처치하세요."],
+  ["가라앉은 마을", "img_reef", "slime jelly twin medic", "분열하는 적과 치료병이 함께 나옵니다. 범위 공격이 필요합니다."],
+  ["산호 미로", "img_reef", "crab jelly boar flagger", "깃발병이 갑옷게를 몰아붙입니다. 깃발병을 먼저 잡으세요."],
+  ["폭풍의 뱃길", "img_rain", "rat crab jelly gunner", "후방에서 포격이 날아옵니다. 뭉치지 말고 빠른 캐릭터로 파고드세요."],
+  ["심해의 문", "img_reef", "slime crab jelly kraken", "보스전 · 심해 대왕문어. 내려치기 표시가 보이면 물러설 수 없으니 튼튼한 앞줄을 계속 보충하세요."],
+  // 둘째 지역: 삼키는 밀림
+  ["밀림 어귀", "img_jungle", "monkey slime boar", "도둑 원숭이는 아주 빠릅니다. 싼 방패 캐릭터로 막으세요."],
+  ["덩굴 다리", "img_jungle", "monkey frog mole", "두더지가 뒤로 파고듭니다. 후방을 비워 두지 마세요."],
+  ["대나무 함정", "img_bamboo", "monkey crow jammer", "방해꾼에게 맞으면 메즈가 봉인됩니다."],
+  ["주술사의 제단", "img_bamboo", "monkey shaman boar", "정글 주술사가 동료를 되살립니다. 화력을 모아 한 번에 쓰러뜨리세요."],
+  ["반딧불 늪", "img_marsh", "frog shaman monkey golem", "바위와 주술사의 조합은 오래 끌수록 불리합니다."],
+  ["잊힌 사원", "img_temple", "monkey shaman witch shieldbearer", "방패 뒤에서 마녀가 저주합니다. 사거리가 긴 캐릭터가 유리합니다."],
+  ["거대수 뿌리", "img_jungle", "monkey shaman mole flagger boar", "사방에서 몰려옵니다. 출격 수를 아껴 쓰세요."],
+  ["꽃의 심장", "img_jungle", "monkey shaman frog flytrap", "보스전 · 식인꽃 여왕. 능력이 봉인돼도 버틸 수 있는 편성이 필요합니다."],
+  // 셋째 지역: 얼어붙은 산맥
+  ["단풍 고갯길", "img_autumn", "slime snowman boar", "눈사람은 부서지면 둘로 갈라집니다."],
+  ["첫눈 마을", "img_snow", "snowman rat yeti", "설인이 처음 등장합니다. 밀려나지 않게 앞줄을 두텁게 하세요."],
+  ["얼음 호수", "img_snow", "snowman yeti crow medic", "느려진 상태에서는 보충이 늦어집니다."],
+  ["눈보라 고개", "img_blizzard", "snowman yeti ghost", "유령의 정지와 눈사람의 둔화가 겹칩니다."],
+  ["얼어붙은 요새", "img_fort", "shieldbearer yeti gunner snowman", "단단한 앞줄 뒤에 포병이 있습니다."],
+  ["빙벽 협곡", "img_blizzard", "yeti snowman sniper flagger", "저격수가 뒤쪽의 비싼 캐릭터를 노립니다."],
+  ["오로라 설원", "img_aurora", "yeti snowman witch shaman rabbit", "처음으로 달토끼가 보입니다. 달에서 무언가 내려오고 있습니다."],
+  ["거인의 옥좌", "img_aurora", "snowman yeti medic frost", "보스전 · 서리 거인. 얼음 갑옷이 켜진 동안은 버티고, 꺼지면 몰아치세요."],
+  // 넷째 지역: 잠든 사막
+  ["모래 입구", "img_desert", "rat mummy scorpion", "미라는 쓰러지기 직전에 잠깐 아주 단단해집니다."],
+  ["신기루 길", "img_desert", "mummy scorpion crow twin", "전갈이 모래 밑으로 파고들어 뒤를 칩니다."],
+  ["모래 폭풍", "img_sandstorm", "mummy scorpion gunner boar", "포격과 기습이 동시에 옵니다."],
+  ["달빛 사막", "img_nightdesert", "scorpion mummy ghost sniper", "밤의 사막에서는 뒤쪽도 안전하지 않습니다."],
+  ["도굴꾼의 갱도", "img_crystal", "mummy mole scorpion golem jammer", "두더지와 전갈이 번갈아 파고듭니다."],
+  ["왕의 계곡", "img_nightdesert", "mummy shieldbearer witch flagger medic", "지원병이 모두 모였습니다. 장거리 범위 공격이 빛납니다."],
+  ["피라미드 내부", "img_temple", "mummy scorpion shaman sniper yeti", "좁은 통로에서 정예들이 쏟아집니다."],
+  ["태양의 방", "img_sandstorm", "mummy scorpion medic pharaoh", "보스전 · 태양왕. 멀리서 태우므로 빠르게 붙어야 합니다."],
+  // 다섯째 지역: 검은 달
+  ["불타는 발사대", "img_volcano", "rabbit boar golem gunner", "달로 가는 문은 화산 꼭대기에 있습니다."],
+  ["하늘 축제장", "img_festival", "rabbit ufo twin flagger", "감시 비행체가 가장 뒤의 아군을 저격합니다."],
+  ["네온 정거장", "img_neon", "rabbit ufo jammer shieldbearer", "방해 전파 속에서 방패병을 뚫어야 합니다."],
+  ["외계 황무지", "img_alien", "rabbit ufo scorpion jelly yeti", "지나온 땅의 괴물들이 월식에게 불려 왔습니다."],
+  ["달의 앞면", "img_moon", "rabbit ufo mummy shaman crab", "중력이 약한 땅, 적은 끝없이 몰려옵니다."],
+  ["달의 뒷면", "img_moon", "rabbit ufo witch sniper snowman golem", "빛이 닿지 않는 곳. 원거리 적이 겹겹이 서 있습니다."],
+  ["월식의 문", "img_alien", "rabbit ufo shieldbearer medic flagger kraken", "마지막 문지기가 막아섭니다. 바다의 괴물이 되살아났습니다."],
+  ["달을 삼킨 자", "img_moon", "rabbit ufo mummy yeti shaman eclipse", "보스전 · 2장 최종 보스 월식. 세 번의 변화를 버티고 달을 되찾으세요."],
+];
+const CH2_POWER = [
+  5.73, 4.79, 4.62, 3.9, 5.46, 3.46, 3.46, 3.73,
+  3.35, 4.18, 4.29, 4.12, 4.79, 4.57, 5.07, 5.79,
+  8.96, 8.07, 5.73, 6.35, 6.29, 7.68, 5.01, 9.4,
+  11.18, 8.4, 9.29, 8.62, 10.35, 10.68, 9.46, 14.34,
+  5.68, 5.68, 5.79, 5.68, 6.01, 6.55, 6.18, 6.9,
+];
+function chapter2() {
+  return CH2_STAGES.map(([name, bg, foes, desc], i) => {
+    const n = i + 41, boss = i % 8 === 7, k = CH2_POWER[i], r = v => Math.round(v * 100) / 100;
+    return {
+      id: "s" + n, bg, mode: "main", chapter: 2, name: `${n}. ${name}`, difficulty: i < 24 ? 4 : 5, desc,
+      baseHp: 32000 + i * 1500 + (boss ? 6000 : 0), limit: i < 16 ? 8 : 7, ...(i === 39 ? { final: true } : {}),
+      reward: { gems: 4 + Math.floor(i / 10), xpMin: 2100 + i * 60, xp: 3000 + i * 90, playerXp: 560 + i * 8 },
+      first: { gems: boss ? 50 : 25, xp: 500 + i * 20, playerXp: 200 + i * 5 },
+      waves: foes.split(" ").map(id => {
+        const [count, every, at] = CH2_WAVE[id], isBoss = every === 0;
+        // 보스는 졸개보다 완만하게 강해짐
+        const m = r(isBoss ? .4 + k * .5 : k);
+        return { enemy: id, at, count: isBoss ? 1 : Math.round(count * (1 + (i % 8) * .06)), every: isBoss ? 1 : every, hpMult: m, atkMult: m };
+      }),
+    };
+  });
+}
+// 요일 재료 스테이지: 재료 5종 × 난이도 3단계. 토·일은 전부 열림 (수치는 임시값)
+function matStages() {
+  const KINDS = [
+    // [재료, 이름, 평일 요일, 요일 글자, 배경, 졸개, 중간, 큰 적]
+    ["leaf", "새싹석", 1, "월", "cave", "slime", "boar", "golem"],
+    ["fire", "불씨석", 2, "화", "cave", "rat", "boar", "shieldbearer"],
+    ["water", "물방울석", 3, "수", "cave", "rat", "crow", "gunner"],
+    ["shadow", "그림자석", 4, "목", "cave", "slime", "ghost", "witch"],
+    ["crown", "왕관석", 5, "금", "castle", "slime", "shieldbearer", "sniper"],
+  ];
+  const TIERS = [
+    // [이름, 재료 수, 권장 레벨, 별, 적 배수, 기지 체력, 출격 제한, 보너스 시간, 경험치]
+    ["초급", 1, 20, 2, 1.5, 4000, 12, 120, 300],
+    ["중급", 3, 40, 3, 3.5, 12000, 10, 150, 900],
+    ["상급", 6, 60, 5, 15, 55000, 8, 180, 2000],
+  ];
+  return KINDS.flatMap(([type, name, day, dayName, bg, small, mid, big]) => TIERS.map(([tier, count, lv, stars, k, baseHp, limit, time, xp], i) => ({
+    id: `m_${type}${i + 1}`, bg, mode: "explore", name: `${name} · ${tier}`, difficulty: stars, days: [day, 6, 0], baseHp, limit,
+    reward: { xpMin: Math.round(xp * .7), xp, playerXp: Math.round(xp * .25), mats: { type, count } }, first: { gems: 10 * (i + 1) }, bonus: { hp: .5, time },
+    desc: `${name} ${count}개 · 권장 Lv${lv} · ${dayName}·토·일에 열림. 기지 체력을 절반 이상 남기면 +1개, ${time}초 안에 깨면 +1개.`,
+    waves: [
+      { enemy: small, at: 3, count: 20 + i * 10, every: 5 - i, hpMult: k, atkMult: k },
+      { enemy: mid, at: 15 - i * 4, count: 6 + i * 3, every: 12 - i * 2, hpMult: k, atkMult: k },
+      { enemy: big, at: 40 - i * 10, count: 2 + i * 2, every: 25 - i * 4, hpMult: k, atkMult: k },
+    ],
+  })));
+}
 const GAME_DATA = {
-  version: 8,
+  version: 10,
   config: {
     field: 1000,
     speed: 1.3,   // 전투 진행 속도 배수
@@ -38,7 +145,7 @@ const GAME_DATA = {
     wallet: { start: 50, max: 500, regen: 25, levels: 8, maxPerLevel: 250, regenPerLevel: 8, upCost: 120, upCostPerLevel: 120 },
     // 성장·진화 (수치는 임시값)
     growth: { maxLevel: 90, maxPlus: 30, plusRate: 0.2, cost: 50, costPerLevel: 10, segments: [{ upTo: 60, rate: 0.2 }, { upTo: 80, rate: 0.1 }, { upTo: 90, rate: 0.05 }] },
-    evolution: { forms: { 2: { lv: 40, mats: 0, hpMult: 1.2, atkMult: 1.2 }, 3: { lv: 60, mats: 3, hpMult: 1.5, atkMult: 1.5 } } },
+    evolution: { forms: { 2: { lv: 40, mats: 0, hpMult: 1.2, atkMult: 1.2 }, 3: { lv: 60, mats: 12, crown: 3, hpMult: 1.5, atkMult: 1.5 } } },
     player: { xpPerLevel: 100, xpPerCharLevel: 10, caps: [[1, 10], [30, 20], [100, 80], [120, 90]] },   // caps=[플레이어 레벨, 캐릭터 제한]
     repeat: { decay: 0.1, min: 0.25 },   // 같은 스테이지를 깬 횟수 × decay 만큼 경험치 보상이 줄어듦 (최소 min 배)
     // 가차: rates=등급별 확률(%), exchange=중복 1장 교환 경험치 (일반은 가차에 안 나옴)
@@ -159,6 +266,17 @@ const GAME_DATA = {
     { id: "space7", series: "space", sprite: "space7", name: "모종", grade: "리텍", role: "원거리 범위 특수", color: "#3949ab", size: 1.2, cost: 1650, cooldown: 42, hp: 3600, atk: 520, range: 380, interval: 4.2, speed: 21, attack: "far", band: [120, 380], mez: [MZ.stop(0.15, 1.2)],
       desc: "차원 이동 장치로 공간을 왜곡하는, 탐험대 최종 장비의 사용자. 후방 범위 공격과 순간 집중 화력을 갖췄다.",
       active: { name: "차원 붕괴", cooldown: 36, mult: 2.4, radius: 130, at: 300, hits: 2, gap: 0.8 }, forms: { 3: { mez: [MZ.slow(0.2, 0.3, 3)] } } },
+    // ---- 2장 클리어 보상 (일반) ----
+    { id: "haenyeo", sprite: "haenyeo", name: "해녀 순덕", grade: "일반", role: "방어형", color: "#37474f", cost: 450, cooldown: 11, hp: 3000, atk: 85, range: 55, interval: 2.2, speed: 30, attack: "area", splash: 50, dropStage: "s48", dropChance: 0.5, dropPity: 3, mez: [], forms: { 3: { mez: [MZ.push(0.25, 40)] } },
+      desc: "40년 물질로 다져진 체력. 앞에 서서 오래 버티며 태왁을 휘둘러 주변을 한꺼번에 때린다." },
+    { id: "hunter", sprite: "hunter", name: "밀림 사냥꾼 보라", grade: "일반", role: "원거리형", color: "#558b2f", cost: 520, cooldown: 14, hp: 1300, atk: 290, range: 240, interval: 3.0, speed: 30, attack: "single", dropStage: "s56", dropChance: 0.5, dropPity: 3, mez: [], forms: { 3: { mez: [MZ.slow(0.3, 0.4, 3)] } },
+      desc: "멀리서 활로 한 명씩 정확히 맞힌다. 몸이 약해 앞줄이 필요하다." },
+    { id: "bungeo", sprite: "bungeo", name: "붕어빵 장수 만복", grade: "일반", role: "범위 메즈", color: "#bf360c", cost: 560, cooldown: 16, hp: 1900, atk: 110, range: 150, interval: 3.0, speed: 28, attack: "area", splash: 70, dropStage: "s64", dropChance: 0.45, dropPity: 3, mez: [MZ.slow(0.45, 0.45, 3)], forms: { 3: { mez: [MZ.stop(0.2, 1)] } },
+      desc: "뜨거운 팥앙금을 던진다. 맞은 적들은 끈적여서 느려진다." },
+    { id: "camel", sprite: "camel", name: "낙타 몰이꾼 알리", grade: "일반", role: "돌격형", color: "#c77f2e", cost: 480, cooldown: 11, hp: 2100, atk: 175, range: 50, interval: 1.3, speed: 70, attack: "single", dropStage: "s72", dropChance: 0.45, dropPity: 3, mez: [MZ.push(0.15, 30)], forms: { 3: { mez: [MZ.push(0.3, 45)] } },
+      desc: "낙타를 타고 빠르게 파고든다. 후방의 저격수를 잡는 데 좋다." },
+    { id: "tteok", sprite: "tteok", name: "달토끼 떡순이", grade: "일반", role: "회복 지원", color: "#f48fb1", cost: 700, cooldown: 22, hp: 1800, atk: 90, range: 120, interval: 2.6, speed: 32, attack: "single", dropStage: "s80", dropChance: 0.4, dropPity: 3, mez: [], heal: { every: 6, radius: 150, count: 3, rate: 0.08, exact: true }, forms: { 3: { mod: { heal: { rate: 0.12 } } } },
+      desc: "월식에서 풀려난 달토끼. 갓 찧은 떡을 나눠 주며 아군 3명을 치료한다." },
   ],
   enemies: [
     { id: "slime", sprite: "slime",  name: "말랑이",   color: "#8bc34a", hp: 200,  atk: 20,  range: 30,  interval: 1.3, speed: 35, bounty: 25,  attack: "single", mez: [], immune: [],
@@ -198,6 +316,42 @@ const GAME_DATA = {
     { id:  "flagger",  sprite:  "standard",  size:  1.1,  name:  "깃발병",  color:  "#c62828",  hp:  1300,  atk:  35,  range:  60,  interval:  3.0,  speed:  19.25,  bounty:  150,  attack:  "single",  mez:  [],  immune:  [],  march:  { every:  10,  radius:  160,  speed:  1.15,  rate:  1.15,  duration:  5 },  desc:  "깃발을 높이 들어 부대를 몰아붙이는 지휘병.",  ability:  "진군 명령:  10초마다 반경 160 안의 동료(자신 포함)의 이동 속도와 공격 속도를 15% 올린다(5초,  겹치지 않고 시간만 갱신). 불구 상태에서는 쓰지 못한다. 모든 메즈가 통한다.",  look:  "붉은 깃발이 달린 긴 장대를 든 병사,  노란 어깨띠." },
     { id:  "sniper",  sprite:  "marksman",  size:  1.0,  name:  "저격수",  color:  "#556b2f",  hp:  950,  atk:  190,  range:  360,  interval:  6,  speed:  12.25,  bounty:  180,  attack:  "snipe",  band:  [220,  360],  snipe:  { delay:  1 },  mez:  [],  immune:  [],  desc:  "먼 곳에서 뒤쪽을 노리는 저격 전문가.",  ability:  "후방 저격:  거리 220~360 안에서 가장 뒤에 있는 아군 한 명을 노린다. 1초 동안 조준선이 보이고,  끝나면 그 한 명에게만 피해를 준다. 조준 중 정지나 불구에 걸리면 취소된다. 모든 메즈가 통한다.",  look:  "올리브색 두건과 망토,  빨간 조준경이 달린 긴 소총." },
     { id:  "kingx",  sprite:  "king",  size:  2.2,  name:  "각성한 대왕",  color:  "#880e4f",  hp:  30000,  atk:  280,  range:  110,  interval:  4.2,  speed:  10.5,  bounty:  1500,  attack:  "area",  splash:  120,  mez:  [],  immune:  ["push",  "stop"],  boss:  true,  phases:  [{ below:  0.65,  atk:  330,  interval:  3.5 },  { below:  0.3,  smash:  { every:  3,  mult:  1.4,  radius:  150,  push:  60,  delay:  1.2 } }],  desc:  "1장의 마지막 보스. 대왕이 힘을 폭주시켜 각성한 모습.",  ability:  "밀치기·정지 면역(느려짐·약화·불구는 통함). 1단계 왕의 위엄:  기본 범위 공격(반경 120). 2단계 왕권 폭주(체력 65% 이하):  공격 간격 4.2→3.5초,  공격력 280→330,  몸이 붉게 깜빡인다. 3단계 왕의 포효(체력 30% 이하):  3번 공격할 때마다 1.2초 준비 뒤 반경 150의 강타(공격력 1.4배,  아군을 60 밀침).",  look:  "붉은 기운을 두른 거대한 왕,  금관과 보라색 망토,  커다란 검." },
+    // ---- 2장 · 달을 삼킨 자 ----
+    { id: "crab", sprite: "crab", size: 1.15, name: "갑옷게", color: "#e64a19", hp: 1500, atk: 75, range: 45, interval: 2.4, speed: 20, bounty: 170, attack: "single", mez: [], immune: ["push"], shield: { hp: 900, absorb: 0.6 },
+      desc: "바닷가를 지키는 커다란 게. 등딱지가 쇠처럼 단단하다.", ability: "등딱지가 남아 있는 동안 받는 피해의 60%를 막는다. 밀치기에 면역.", look: "주황색 등딱지, 커다란 집게 두 개, 눈자루." },
+    { id: "jelly", sprite: "jellyfish", name: "전기 해파리", color: "#80deea", hp: 520, atk: 55, range: 170, interval: 2.4, speed: 30, bounty: 110, attack: "area", splash: 60, mez: [MZ.stop(0.25, 1.2)], immune: ["stop"],
+      desc: "물 밖에서도 둥둥 떠다니는 해파리. 촉수에 전기가 흐른다.", ability: "사거리 170의 범위 공격, 25% 확률로 1.2초 감전(정지). 정지에 면역.", look: "하늘색 반투명 갓과 길게 늘어진 촉수." },
+    { id: "kraken", sprite: "kraken", size: 2, name: "심해 대왕문어", color: "#8e44ad", hp: 16000, atk: 200, range: 120, interval: 3.6, speed: 12, bounty: 900, attack: "area", splash: 120, mez: [MZ.slow(0.6, 0.5, 4)], immune: ["push", "stop"], boss: true, smash: { every: 4, mult: 1.6, radius: 150, push: 80, delay: 1.1 },
+      desc: "바닷길을 막아선 거대한 문어.", ability: "느려지게 하는 넓은 범위 공격. 4번째마다 다리로 내려쳐 아군을 밀친다. 밀치기·정지에 면역.", look: "보랏빛 거대한 머리, 노란 눈, 꿈틀대는 다리." },
+    { id: "monkey", sprite: "monkey", name: "도둑 원숭이", color: "#a1662f", hp: 330, atk: 48, range: 90, interval: 1.0, speed: 80, bounty: 60, attack: "single", mez: [], immune: [],
+      desc: "나무를 타고 순식간에 덤벼드는 원숭이.", ability: "아주 빠르고, 조금 떨어진 곳에서 돌을 던진다.", look: "갈색 털, 살구색 얼굴, 긴 꼬리." },
+    { id: "shaman", sprite: "shaman", name: "정글 주술사", color: "#2e7d32", hp: 900, atk: 60, range: 190, interval: 3.0, speed: 22, bounty: 160, attack: "area", splash: 50, mez: [MZ.weaken(0.4, 0.3, 4)], immune: ["weaken"], heal: { every: 6, radius: 160, count: 4, rate: 0.08 },
+      desc: "가면을 쓰고 동료를 되살리는 주술사.", ability: "6초마다 주변 동료 최대 4명을 8%씩 치료한다. 공격은 약화를 건다. 약화에 면역.", look: "커다란 나무 가면, 풀잎 치마, 해골 지팡이." },
+    { id: "flytrap", sprite: "flytrap", size: 2, name: "식인꽃 여왕", color: "#c2185b", hp: 20000, atk: 230, range: 130, interval: 3.8, speed: 9, bounty: 1100, attack: "area", splash: 110, mez: [MZ.disable(0.5, 4)], immune: ["push", "stop", "disable"], boss: true, split: { into: "sprout", count: 3 },
+      desc: "밀림 한가운데 뿌리내린 거대한 식인꽃.", ability: "물리면 50% 확률로 4초간 능력이 봉인된다. 쓰러지면 새싹 3마리가 튀어나온다.", look: "이빨이 가득한 분홍 꽃잎, 굵은 초록 줄기." },
+    { id: "sprout", sprite: "flytrap", size: 0.8, name: "식인꽃 새싹", color: "#f06292", hp: 700, atk: 60, range: 40, interval: 1.6, speed: 40, bounty: 30, attack: "single", mez: [], immune: [], hidden: true,
+      desc: "식인꽃에서 떨어져 나온 새싹.", ability: "작지만 사납게 문다.", look: "작은 분홍 꽃." },
+    { id: "yeti", sprite: "yeti", size: 1.6, name: "설인", color: "#e3f2fd", hp: 2600, atk: 130, range: 50, interval: 2.6, speed: 24, bounty: 220, attack: "area", splash: 65, mez: [MZ.push(0.4, 60)], immune: ["slow"],
+      desc: "눈 속에 숨어 살던 거대한 털북숭이.", ability: "단단한 몸으로 범위 공격, 40% 확률로 밀친다. 느려짐에 면역.", look: "하얀 털, 푸른 얼굴, 굵은 팔." },
+    { id: "snowman", sprite: "snowman", name: "심술 눈사람", color: "#fafafa", hp: 700, atk: 50, range: 140, interval: 2.2, speed: 28, bounty: 90, attack: "single", mez: [MZ.slow(0.6, 0.5, 3)], immune: ["slow"], split: { into: "snowball", count: 2 },
+      desc: "눈을 뭉쳐 던지는 성격 나쁜 눈사람.", ability: "60% 확률로 느려지게 한다. 부서지면 눈덩이 2개로 갈라진다.", look: "당근 코, 빨간 목도리, 나뭇가지 팔." },
+    { id: "snowball", sprite: "snowman", size: 0.65, name: "눈덩이", color: "#e1f5fe", hp: 220, atk: 25, range: 35, interval: 1.4, speed: 60, bounty: 15, attack: "single", mez: [], immune: ["slow"], hidden: true,
+      desc: "눈사람의 조각.", ability: "작고 빠르다.", look: "작은 눈뭉치." },
+    { id: "frost", sprite: "frostking", size: 2.1, name: "서리 거인", color: "#4fc3f7", hp: 26000, atk: 260, range: 110, interval: 4.0, speed: 10, bounty: 1300, attack: "area", splash: 130, mez: [MZ.stop(0.4, 1.5)], immune: ["push", "stop", "slow"], boss: true, guard: { every: 12, duration: 4, v: 0.6 },
+      desc: "얼음 산맥의 주인.", ability: "12초마다 4초간 얼음 갑옷을 둘러 피해를 60% 줄인다. 공격에 40% 확률로 얼어붙는다.", look: "얼음 뿔과 수염을 가진 푸른 거인." },
+    { id: "scorpion", sprite: "scorpion", size: 1.1, name: "모래 전갈", color: "#bf8f30", hp: 900, atk: 105, range: 55, interval: 2.2, speed: 32, bounty: 120, attack: "single", mez: [MZ.weaken(0.5, 0.4, 4)], immune: [], burrow: { every: 11, time: 2.5, speed: 55, ready: 0.5 },
+      desc: "모래 밑으로 파고드는 독전갈.", ability: "11초마다 땅속으로 숨어 전선 뒤로 파고든다. 독침은 공격력을 깎는다.", look: "황토색 갑각, 치켜든 독침, 두 집게." },
+    { id: "mummy", sprite: "mummy", name: "미라 병사", color: "#d7ccc8", hp: 1300, atk: 80, range: 40, interval: 1.8, speed: 26, bounty: 130, attack: "single", mez: [MZ.slow(0.4, 0.4, 3)], immune: ["weaken"], guard: { below: 0.35, duration: 5, v: 0.8 },
+      desc: "천 년 동안 무덤을 지킨 병사.", ability: "체력이 35% 아래가 되면 5초간 피해를 80% 줄이며 버틴다. 약화에 면역.", look: "누런 붕대 사이로 빛나는 초록 눈." },
+    { id: "pharaoh", sprite: "pharaoh", size: 1.8, name: "태양왕", color: "#ffb300", hp: 28000, atk: 240, range: 320, interval: 4.5, speed: 10, bounty: 1500, attack: "far", band: [60, 320], mez: [MZ.weaken(0.6, 0.4, 5)], immune: ["push", "stop", "weaken"], boss: true, march: { every: 9, radius: 220, speed: 1.3, rate: 1.25, duration: 5 },
+      desc: "사막 아래에서 깨어난 고대의 왕.", ability: "넓은 구간을 태양빛으로 태워 약화시키고, 9초마다 부하들을 빠르게 만든다.", look: "금색과 파란 줄무늬 관, 황금 지팡이." },
+    { id: "rabbit", sprite: "moonrabbit", name: "달토끼 돌격병", color: "#b39ddb", hp: 600, atk: 90, range: 35, interval: 0.9, speed: 90, bounty: 70, attack: "single", mez: [], immune: [],
+      desc: "월식에 홀린 달토끼. 눈이 붉게 빛난다.", ability: "매우 빠르고 연달아 때린다.", look: "보랏빛 털, 긴 귀, 붉은 눈, 작은 절굿공이." },
+    { id: "ufo", sprite: "ufo", size: 1.2, name: "감시 비행체", color: "#7e57c2", hp: 1400, atk: 260, range: 380, interval: 5.5, speed: 16, bounty: 220, attack: "snipe", band: [200, 380], snipe: { delay: 1.1 }, mez: [], immune: ["push"],
+      desc: "달의 지배자가 띄운 감시 장치.", ability: "거리 200~380 안에서 가장 뒤의 아군을 광선으로 저격한다. 밀치기에 면역.", look: "은색 접시 모양, 보라색 유리 돔, 붉은 광선구." },
+    { id: "eclipse", sprite: "eclipse", size: 2.4, name: "월식", color: "#4527a0", hp: 48000, atk: 300, range: 150, interval: 4.2, speed: 8, bounty: 3000, attack: "area", splash: 150, mez: [MZ.disable(0.3, 3)], immune: ["push", "stop", "disable"], boss: true,
+      phases: [{ below: 0.7, atk: 360, interval: 3.6 }, { below: 0.4, smash: { every: 3, mult: 1.5, radius: 180, push: 90, delay: 1.1 } }, { below: 0.15, atk: 460, interval: 2.8 }],
+      desc: "달을 삼킨 자. 1장의 대왕을 뒤에서 조종한 진짜 주인.", ability: "세 번 변한다. 70%에서 공격이 빨라지고, 40%부터 3번째마다 대지를 내려치며, 15%에서 폭주한다.", look: "검은 달 몸체에 보랏빛 불꽃 고리, 하나뿐인 금빛 눈." },
   ],
   stages: [
     { id: "s1", bg: "yard", mode: "main", name: "1. 앞마당", baseHp: 1500, limit: 15, reward: { xpMin: 100, xp: 200, playerXp: 100 }, first: { gems: 10 }, waves: [
@@ -276,8 +430,8 @@ const GAME_DATA = {
       { enemy:  "slime",  at:  3,  count:  50,  every:  4,  hpMult:  3.15,  atkMult:  2.35 }, { enemy:  "boar",  at:  12,  count:  14,  every:  10,  hpMult:  2.2,  atkMult:  2.1 }, { enemy:  "shieldbearer",  at:  20,  count:  7,  every:  17,  hpMult:  1.5,  atkMult:  1.45 }, { enemy:  "medic",  at:  38,  count:  3,  every:  19,  hpMult:  2.1,  atkMult:  1.95 }, { enemy:  "sniper",  at:  50,  count:  5,  every:  18,  hpMult:  1.35,  atkMult:  1.3 }, { enemy:  "gunner",  at:  65,  count:  4,  every:  20,  hpMult:  1.75,  atkMult:  1.7 }, { enemy:  "ram",  at:  0,  count:  1,  every:  1,  hpMult:  1.45,  atkMult:  1.35,  baseBelow:  85 }] },
     { id: "s40", bg: "castle", mode: "main", name: "40. 왕의 최후", difficulty: 5, baseHp: 30000, limit: 7, final: true, reward: { gems:  4,  xpMin:  2082,  xp:  2975,  playerXp:  525 }, first: { gems:  30,  xp:  525,  playerXp:  210 }, desc: "보스전 · 1장 최종 보스전. 깃발병이 주변 적을 강화하고, 응급요원이 전방 적을 회복하며, 저격수가 후방 딜러를 노립니다. 이들을 상대하면서 각성한 대왕의 세 단계 전투를 버텨야 합니다.", waves: [
       { enemy:  "slime",  at:  3,  count:  50,  every:  4,  hpMult:  3.2,  atkMult:  2.4 }, { enemy:  "rat",  at:  10,  count:  25,  every:  5,  hpMult:  2.1,  atkMult:  2.0 }, { enemy:  "boar",  at:  18,  count:  12,  every:  11,  hpMult:  2.3,  atkMult:  2.2 }, { enemy:  "shieldbearer",  at:  30,  count:  6,  every:  18,  hpMult:  1.55,  atkMult:  1.5 }, { enemy:  "flagger",  at:  45,  count:  3,  every:  22,  hpMult:  1.4,  atkMult:  1.35 }, { enemy:  "medic",  at:  55,  count:  3,  every:  19,  hpMult:  2.2,  atkMult:  2.0 }, { enemy:  "sniper",  at:  65,  count:  4,  every:  18,  hpMult:  1.4,  atkMult:  1.35 }, { enemy:  "kingx",  at:  0,  count:  1,  every:  1,  baseBelow:  75 }] },
-    { id: "e1", bg: "cave", mode: "explore", name: "탐사. 진화의 동굴", baseHp: 3000, limit: 12, reward: { xpMin: 100, xp: 200, playerXp: 100, mats: { chance: 1, count: 1 } }, first: { gems: 10 }, waves: [
-      { enemy: "slime", at: 3, count: 20, every: 5 }, { enemy: "boar", at: 20, count: 6, every: 14 }, { enemy: "golem", at: 45, count: 2, every: 30 }] },
+    ...chapter2(),
+    ...matStages(),
   ],
 };
 if (typeof module !== "undefined") module.exports = GAME_DATA;

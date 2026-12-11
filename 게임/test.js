@@ -4,7 +4,7 @@ const D = require("./data.js"), create = require("./battle.js");
 const ids = D.characters.map(c => c.id);
 const mk = (stage = "s1", skill = "shock", r = () => 0) => create(D, stage, ids.slice(0, 8), skill, 1, r);
 
-assert.strictEqual(D.characters.length, 45); assert.strictEqual(D.enemies.length, 20); assert.strictEqual(D.stages.length, 39);
+assert.strictEqual(D.characters.length, 50); assert.strictEqual(D.enemies.length, 37); assert.strictEqual(D.stages.length, 93);
 D.stages.forEach(s => s.waves.forEach(w => assert(D.enemies.some(e => e.id === w.enemy), w.enemy)));
 
 let B = mk();
@@ -51,6 +51,8 @@ const { isOpen, NICK_RE } = require("./account.js");
 assert(isOpen(D.stages, D.stages[0], {}) && !isOpen(D.stages, D.stages[1], {}));
 assert(isOpen(D.stages, D.stages[1], { s1: 1 }) && !isOpen(D.stages, D.stages[2], { s1: 1 }));
 assert(isOpen(D.stages, { mode: "explore" }, {}));
+const today = new Date().getDay();
+assert(isOpen(D.stages, { mode: "explore", days: [today] }, {}) && !isOpen(D.stages, { mode: "explore", days: [(today + 1) % 7] }, {}), "요일 제한");
 assert(NICK_RE.test("두두7") && !NICK_RE.test("a") && !NICK_RE.test("a/b"));
 const G = require("./growth.js");
 assert.deepStrictEqual([1, 2, 6, 11].map(l => Math.round(1000 * G.mult(D, l, 0))), [1000, 1200, 2000, 3000]);
@@ -62,12 +64,16 @@ assert.strictEqual(G.char(u, "dudu").lv, G.levelCap(D, u));
 u.playerXp = 1e5; assert.strictEqual(G.levelCap(D, u), 90);
 while (G.char(u, "dudu").lv < 60) assert(G.levelUp(D, u, "dudu"));
 assert(G.evolve(D, u, "dudu") && !G.evolve(D, u, "dudu"), "3형태는 재료 필요");
-u.mats = 3; assert(G.evolve(D, u, "dudu") && u.mats === 0);
+u.mats.leaf = 12; assert(G.evolve(D, u, "dudu") && u.mats.leaf === 0);
 const g3 = G.grown(D, u, dudu);
 assert(g3.mez.length === 1 && g3.hp === Math.round(dudu.hp * G.mult(D, 60, 0) * 1.5) && dudu.mez.length === 0);
 assert(!G.usePlus(D, u, "dudu"));
 assert(G.powerUp(D, u, "max") && create(G.battleData(D, u), "s1", ids, "zap").walletMax() === 550);
-assert.strictEqual(G.reward(D, u, D.stages.find(s => s.id === "e1"), 0).mats, 1);
+const hard = D.stages.find(s => s.id === "m_water3");
+assert.deepStrictEqual(G.reward(D, u, hard, 1, Math.random, { hp: .9, time: 100 }).mats, { water: 8 }, "상급 6 + 보너스 2");
+assert.deepStrictEqual(G.reward(D, u, hard, 1, Math.random, { hp: .2, time: 999 }).mats, { water: 6 });
+assert.strictEqual(G.state({ mats: 2 }).mats.shadow, 8, "예전 재료 1개 = 색마다 4개");
+assert.deepStrictEqual(G.nextForm(D, { ...G.state({}), chars: { prof: { form: 2 } } }, "prof").mats, { shadow: 12, crown: 3 });
 assert.strictEqual(G.reward(D, u, { reward: { gems: 1 }, first: { gems: 5 } }, 0).gems, 6);
 // 보상: 경험치는 최소~최대 사이 무작위, 보석은 첫 클리어에만, 반복할수록 줄어듦(최소 30%)
 const s1 = D.stages[0], rw = (prior, r) => G.reward(D, G.state({}), s1, prior, () => r);
@@ -200,14 +206,14 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "lais").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 8 && m.enemies.length === 20 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.version === 10 && m.enemies.length === 37 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
   assert(m.characters.filter(c => c.start).length === 1 && !m.characters.some(c => c.unlock) && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
-  assert.deepStrictEqual(withDefaults(D, D).enemies.length, 20);
+  assert.deepStrictEqual(withDefaults(D, D).enemies.length, 37);
   // v2 게시본: 새 스테이지는 메인 끝에 붙고, 관리자가 고친 보상은 그대로
-  const v2 = structuredClone(D); v2.version = 2; v2.stages = v2.stages.filter(s => +s.id.slice(1) < 6 || s.id === "e1"); v2.stages[0].reward.xp = 7;
+  const v2 = structuredClone(D); v2.version = 2; v2.stages = [...v2.stages.filter(s => +s.id.slice(1) < 6), { id: "e1", mode: "explore", name: "탐사. 진화의 동굴", reward: {}, waves: [] }]; v2.stages[0].reward.xp = 7;
   const n = withDefaults(D, v2);
-  assert(n.characters.length === 45 && n.enemies.length === 20 && n.stages.length === 39 && n.stages[0].reward.xp === 7 && n.stages.at(-1).id === "e1" && n.stages[5].id === "s8", "v2 게시본에 새 스테이지 추가");
+  assert(n.characters.length === 50 && n.enemies.length === 37 && n.stages.length === 93 && n.stages[0].reward.xp === 7 && !n.stages.some(s => s.id === "e1") && n.stages.at(-1).id === "m_crown3" && n.stages[5].id === "s8", "v2 게시본에 새 스테이지 추가");
 }
 // ---- 클리어 보상 캐릭터 (확률, 이미 있으면 안 줌) ----
 {
@@ -221,7 +227,7 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
 Object.assign(global, { addEventListener() {}, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } });
 const { Sound } = require("./audio.js");
 const track = id => Sound.stageTrack(D.stages.find(s => s.id === id), D);
-assert.deepStrictEqual(["s1", "s3", "s4", "s5", "s12", "s16", "s20", "s25", "e1", "s40"].map(track), ["battle", "swamp", "haunt", "boss", "haunt", "hard", "boss", "boss", "crystal", "hard"]);
+assert.deepStrictEqual(["s1", "s3", "s4", "s5", "s12", "s16", "s20", "s25", "m_leaf1", "s40"].map(track), ["battle", "swamp", "haunt", "boss", "haunt", "hard", "boss", "boss", "crystal", "hard"]);
 assert.strictEqual(Sound.stageTrack(D.stages.find(s => s.id === "s40"), D, true), "final", "최종 보스가 나온 뒤에만 The Last Stand");
 assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirname}/music/${n}.mp3`)), "음악 파일이 모두 있음");
 // ---- 시리즈 캐릭터 28종·모집 ----
@@ -322,7 +328,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   const v5 = structuredClone(D); v5.version = 5; v5.characters = v5.characters.filter(c => !c.series); delete v5.config.series;
   v5.characters.find(c => c.id === "prof").cost = 300; v5.config.repeat = { decay: 0.08, min: 0.3 }; v5.stages.find(s => s.id === "s20").reward.xp = 99999; v5.stages.find(s => s.id === "s2").reward.xp = 77;
   const m = withDefaults(D, v5);
-  assert(m.version === 8 && m.characters.length === 45 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.1, "비용·반복");
+  assert(m.version === 10 && m.characters.length === 50 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.1, "비용·반복");
   assert.strictEqual(m.stages.find(s => s.id === "s20").reward.xp, D.stages.find(s => s.id === "s20").reward.xp);
   assert.strictEqual(m.stages.find(s => s.id === "s2").reward.xp, 77, "초반 스테이지는 관리자 값 유지");
 }
@@ -339,9 +345,24 @@ console.log("OK");
   if (g) assert.deepStrictEqual(g.mez.map(m => m.type).sort(), ["slow", "stop"]);
   const v6 = structuredClone(D2); v6.version = 6; v6.characters = v6.characters.filter(c => !["choi", "bam", "nurse", "daechul", "dj"].includes(c.id)).map(c => c.id === "locke" ? { ...c, hp: 500, desc: "관리자 글" } : c);
   const mv = require("./account.js").withDefaults(D2, v6), lk = mv.characters.find(c => c.id === "locke");
-  assert(mv.characters.length === 45 && lk.hp === 2000 && lk.desc === "관리자 글", "v6 게시본: 신규 추가·기존 6명 능력치만 갱신");
+  assert(mv.characters.length === 50 && lk.hp === 2000 && lk.desc === "관리자 글", "v6 게시본: 신규 추가·기존 6명 능력치만 갱신");
   const v7 = structuredClone(D2); v7.version = 7; v7.characters.find(c => c.id === "lais").grade = "일반";
   const m8 = require("./account.js").withDefaults(D2, v7);
   assert(m8.characters.find(c => c.id === "lais").grade === "희귀" && m8.characters.find(c => c.id === "buzz").grade === "영웅" && !m8.characters.some(c => c.id === "shin"), "v7 게시본: 라이스·버즈 상시 모집, 지운 신태일은 다시 안 생김");
   console.log("신규 5명 OK");
+}
+{ // 출석 · 미션
+  const Q = require("./quest.js"), G = require("./growth.js"), u = G.state({});
+  const day = n => new Date(2026, 11, n, 12).getTime();   // 2026-12-07 은 월요일
+  assert(Q.checkIn(u, day(7)) && u.gems === 330 && !Q.checkIn(u, day(7)), "출석은 하루 한 번");
+  assert(Q.checkIn(u, day(9)) && u.xp === 3000, "하루 빠져도 다음 칸");
+  assert(!Q.claim(u, "day", "d1", day(9)));
+  Q.add(u, { win: 3, kill: 60, lvup: 3 }, day(9));
+  for (const id of ["d1", "d2", "d3"]) assert(Q.claim(u, "day", id, day(9)));
+  assert(!Q.claim(u, "day", "d1", day(9)) && !Q.claim(u, "day", "dall", day(9)), "중복 수령·조건 미달 불가");
+  assert(Q.claim(u, "day", "d4", day(9)) && Q.claim(u, "day", "dall", day(9)));
+  assert(Q.list(u, "day", day(10))[0].have === 0 && Q.list(u, "week", day(13))[0].have === 3, "일일은 다음 날, 주간은 일요일까지 유지");
+  assert(Q.list(u, "week", day(14))[0].have === 0 && Q.list(u, "month", day(14))[0].have === 3);
+  assert.strictEqual(G.state(u).quest.att.n, 2, "저장 상태에 포함");
+  console.log("출석·미션 OK");
 }
