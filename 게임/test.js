@@ -393,3 +393,12 @@ console.log("OK");
   assert(u.gems === 2300 && Growth.state(u).coupons.length === 1, "쿠폰은 한 번만");
   console.log("쿠폰 OK");
 }
+
+{
+  const { withDefaults } = require("./account.js"), base = require("./data.js"), p = structuredClone(base);
+  const twin = (id, name) => ({ ...structuredClone(base.stages[5]), id, name });
+  p.stages.push(twin("s_a", "6. 옛 스테이지"), twin("s_b", "7. 옛 스테이지"), twin("s_c", "8. 공사장 입구 복사본"), twin("s_d", "81. 새 판"), twin("s_e", "81. 새 판 복사본"), twin("s_f", "보너스"));
+  const ids = withDefaults(base, p).stages.map(s => s.id);
+  assert(!["s_a", "s_b", "s_c", "s_e"].some(i => ids.includes(i)) && ids.includes("s_d") && ids.includes("s_f") && ids.length === base.stages.length + 2, "겹치는 스테이지 번호 제거");
+  console.log("스테이지 중복 OK");
+}

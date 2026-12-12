@@ -104,6 +104,12 @@ function addStages(base, data) {
   }
   return stages;
 }
+// 편집기에서 직접 만든 메인 스테이지(s_…)가 코드의 스테이지와 번호가 겹치면 뺌. 게시본 원본은 그대로
+function dropTwins(base, stages) {
+  const no = s => s.mode === "main" && /^\s*(\d+)\s*\./.exec(s.name)?.[1];
+  const code = new Set(base.stages.map(s => s.id)), taken = new Set(stages.filter(s => code.has(s.id)).map(no));
+  return stages.filter(s => code.has(s.id) || !no(s) || (!taken.has(no(s)) && taken.add(no(s))));
+}
 // 게시본·초안에 없는 설정값은 코드의 기본값으로 채움
 function withDefaults(base, data) {
   // 12 미만: 게시본·초안에 남은 옛 모집 이름을 새 이름으로
@@ -112,6 +118,7 @@ function withDefaults(base, data) {
   // 그림 키가 생기기 전에 게시한 데이터는 같은 id 의 기본 그림을 사용
   const art = (key, list) => list.map(x => ({ [key]: base.characters.concat(base.enemies, base.stages).find(y => y.id === x.id)?.[key], ...x }));
   const out = { ...base, ...data, config: { ...base.config, ...data.config } };
+  out.stages = dropTwins(base, out.stages);
   return { ...out, characters: art("sprite", out.characters), enemies: art("sprite", out.enemies), stages: art("bg", out.stages) };
 }
 if (typeof module !== "undefined") module.exports = { isOpen, NICK_RE, RESET_LIMIT, recentResets, migrate, withDefaults };
