@@ -113,7 +113,7 @@ function menu() {
   $("#start").disabled = !pick.deck.length || !pick.stage;
 }
 // ---- 메인 로비: 헤더(레벨·재화), 배너(현재 스테이지), 소식 ----
-const NEWS = ["지역 탐사에 강림 보스 10종이 나타났어요", "3~5장에 새 적과 보스 35종이 나타났어요", "캐릭터 레벨 상한이 스토리 진행에 따라 열려요", "원거리 캐릭터의 공격력과 사거리를 조정했어요"];
+const NEWS = ["모든 캐릭터와 적의 공격에 도트 이펙트가 생겼어요", "지역 탐사에 강림 보스 10종이 나타났어요", "3~5장에 새 적과 보스 35종이 나타났어요", "캐릭터 레벨 상한이 스토리 진행에 따라 열려요", "원거리 캐릭터의 공격력과 사거리를 조정했어요"];
 // 숫자가 바뀌면 세어 올라가며 튐
 function tick(node, to) {
   const from = Number(node.dataset.v);
@@ -527,8 +527,8 @@ function sceneFrame(now) {
 }
 function start() {
   saveDeck();
-  PFX.prepare(pick.deck);
   B = createBattle(Growth.battleData(D, user, pick.deck), pick.stage, pick.deck, pick.skill, Growth.playerLevel(D, user));
+  PFX.prepare([...pick.deck, ...B.stage.waves.map(w => w.enemy), ...D.enemies.filter(e => e.split).map(e => e.split.into)]);
   paused = false; money = null;
   const seen = localStorage.getItem("tips");
   if (seen === "again" || (!seen && !Object.keys(user.clears).length)) { paused = true; showTip(0); } else showTip(-1);
@@ -718,6 +718,7 @@ async function save(job) {
     while (pending.length) { await pending[0](); pending.shift(); }
     $("#saved").textContent = "저장됨";
   } catch (e) {
+    if (e.message === "kicked") { saving = false; return kicked(); }
     console.error(e);
     $("#saved").replaceChildren("저장 실패 ");
     el($("#saved"), "다시 저장", () => save());
@@ -726,6 +727,18 @@ async function save(job) {
 }
 addEventListener("beforeunload", e => { if (pending.length) e.preventDefault(); });
 
+// 다른 기기(탭)가 접속하면 이 화면은 멈춤. 다시 접속하면 이쪽이 최신 기기가 됨
+function kicked() {
+  pending.length = 0;
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
+  screen("다른 기기에서 접속했어요. 여기서 계속하려면 다시 접속해 주세요", "retry");
+}
+async function checkSession() {
+  if (!account || $("#menu").hidden && $("#battle").hidden) return;
+  if (!await account.alive().catch(() => true)) kicked();
+}
+setInterval(checkSession, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSession(); });
 function screen(message, show) {
   $("#gate").hidden = false; $("#menu").hidden = true; $("#battle").hidden = true; B = null;
   $("#msg").textContent = message;
@@ -758,8 +771,10 @@ async function signedIn(u) {
     // 새 보안 규칙을 아직 게시하지 않았으면 기본 데이터로 진행
     const game = await account.loadGame().catch(e => { if (e.code !== "permission-denied") throw e; });
     if (game) await useData(game, account.loadAsset);
-    const data = await account.load();
+    let data = await account.load();
     if (data) {
+      await account.claim();         // 자리를 차지한 뒤 다시 읽어야 다른 기기의 마지막 저장까지 들어옴
+      data = await account.load();
       // 재화 필드가 없는 예전 계정은 증감 저장 전에 현재 값을 먼저 기록
       const full = Growth.state(data), missing = CUR.filter(k => data[k] === undefined);
       if (typeof data.mats !== "object") missing.push("mats");   // 숫자였던 재료는 5종 형태로 먼저 저장
@@ -801,7 +816,7 @@ $("#reset-go").onclick = async e => {
   pending.length = 0;
   while (saving) await new Promise(r => setTimeout(r, 50));   // 진행 중인 저장이 끝난 뒤 덮어씀
   try { await account.reset(data, resets); }
-  catch (err) { console.error(err); $("#reset-text").textContent = "초기화하지 못했습니다: " + (err.code || err.message); return; }
+  catch (err) { if (err.message === "kicked") return kicked(); console.error(err); $("#reset-text").textContent = "초기화하지 못했습니다: " + (err.code || err.message); return; }
   $("#reset-dialog").close();
   enter({ ...data, resets });
 };

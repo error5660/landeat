@@ -136,14 +136,14 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     u.charge = null; u.cd = u.interval;
     if (c.kind === "snipe") {                           // 조준한 한 명만 맞음 (그 사이 죽었으면 불발)
       const t = c.target;
-      if (t.hp > 0 && !t.burrow) { const dmg = damage(u); if (t === base) base.hp -= dmg; else hit(u, t, dmg); B.fx.push({ from: u.x, to: t.x, t: 0.15, color: "#ff5252" }); }
+      if (t.hp > 0 && !t.burrow) { const dmg = damage(u); if (t === base) base.hp -= dmg; else hit(u, t, dmg); B.fx.push({ from: u.x, to: t.x, t: 0.15, color: "#ff5252", by: u.def.id, side: u.side, dir: u.dir }); }
       return;
     }
     const foes = foesOf(u).filter(f => Math.abs(f.x - c.x) <= c.r);
     const dmg = damage(u) * (c.kind === "smash" ? s.mult : 1);
     for (const f of foes) { hit(u, f, dmg); if (c.kind === "smash" && !(f.def.immune || []).includes("push")) push(f, s.push); }
     if (Math.abs(base.x - c.x) <= c.r) base.hp -= dmg;
-    B.fx.push({ kind: "boom", x: c.x, r: c.r, from: c.x, to: c.x, t: 0.4, color: u.def.color });
+    B.fx.push({ kind: "boom", x: c.x, r: c.r, from: c.x, to: c.x, t: 0.4, color: u.def.color, by: u.def.id, side: u.side, dir: u.dir });
   }
 
   B.walletMax = walletMax; B.upCost = upCost; B.addUnit = addUnit; B.hit = hit; B.attack = attack;
@@ -181,7 +181,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
         hit(u, f, damage(u) * a.mult);
         if (a.stop && !(f.def.immune || []).includes("stop")) f.st.stop = { t: a.stop };
       });
-      B.fx.push({ from: u.x, to: front, t: 0.4, color: "#fff" });
+      B.fx.push({ from: u.x, to: front, t: 0.4, color: "#fff", act: true, by: u.def.id, side: u.side, dir: u.dir });
     };
     for (const u of users) {
       blast(u);
@@ -231,7 +231,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
         if (p.atk) u.atk = p.atk * u.atkMult;
         if (p.interval) u.interval = p.interval;
         if (p.smash) { u.smash = p.smash; u.atkCount = 0; }
-        B.fx.push({ kind: "phase", x: u.x, r: 200, from: u.x, to: u.x, t: 0.5, color: "#ff1744" });
+        B.fx.push({ kind: "phase", x: u.x, r: 200, from: u.x, to: u.x, t: 0.5, color: "#ff1744", by: u.def.id, side: u.side, dir: u.dir });
       }
       if (u.burrow) {                                   // 땅속 이동 (공격 불가)
         u.x = clamp(u.x + u.dir * u.def.burrow.speed * dt);
@@ -253,7 +253,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
           const m = u.def.march;
           u.marchCd = m.every;
           for (const f of B.units) if (f.side === u.side && f.hp > 0 && Math.abs(f.x - u.x) <= m.radius) f.buff = { t: m.duration, speed: m.speed, rate: m.rate };
-          B.fx.push({ kind: "march", x: u.x, r: m.radius, from: u.x, to: u.x, t: 0.4, color: "#ffd54f" });
+          B.fx.push({ kind: "march", x: u.x, r: m.radius, from: u.x, to: u.x, t: 0.4, color: "#ffd54f", by: u.def.id, side: u.side, dir: u.dir });
         }
       }
       if (u.charge) { if ((u.charge.t -= dt) <= 0) release(u); continue; }   // 조준·준비 중에는 제자리

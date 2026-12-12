@@ -212,7 +212,7 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "lais").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 15 && m.enemies.length === 82 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.version === 16 && m.enemies.length === 82 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
   assert(m.characters.filter(c => c.start).length === 1 && !m.characters.some(c => c.unlock) && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
   assert.deepStrictEqual(withDefaults(D, D).enemies.length, 82);
@@ -338,7 +338,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   const v5 = structuredClone(D); v5.version = 5; v5.characters = v5.characters.filter(c => !c.series); delete v5.config.series;
   v5.characters.find(c => c.id === "prof").cost = 300; v5.config.repeat = { decay: 0.08, min: 0.3 }; v5.stages.find(s => s.id === "s20").reward.xp = 99999; v5.stages.find(s => s.id === "s2").reward.xp = 77;
   const m = withDefaults(D, v5);
-  assert(m.version === 15 && m.characters.length === 60 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.2, "비용·반복");
+  assert(m.version === 16 && m.characters.length === 60 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.2, "비용·반복");
   assert.strictEqual(m.stages.find(s => s.id === "s20").reward.xp, D.stages.find(s => s.id === "s20").reward.xp);
   assert.strictEqual(m.stages.find(s => s.id === "s2").reward.xp, 77, "초반 스테이지는 관리자 값 유지");
 }
@@ -416,4 +416,22 @@ console.log("OK");
   assert.deepStrictEqual(G.reward(D, u, a, 1, () => 0.29).chars, ["ttubi"]);
   assert(["영웅", "신화", "전설"].every(g => G.pool(D, g, "").every(c => !c.dropStage)), "뽑기 제외");
   console.log("강림 OK");
+}
+{ // 한 계정 한 기기: 나중에 접속한 쪽만 저장
+  const { takenOver } = require("./account.js");
+  assert(takenOver({ session: "b" }, "a") && !takenOver({ session: "a" }, "a") && !takenOver({}, "a") && !takenOver(undefined, "a"));
+  console.log("접속 잠금 OK");
+}
+{ // 3~5장 배경: 그림이 있고, 바로 앞 스테이지와 다름
+  const later = D.stages.filter(s => /^s\d+$/.test(s.id) && +s.id.slice(1) > 80);
+  assert(later.every((s, i) => require("fs").existsSync(__dirname + "/bg/" + s.bg.slice(4) + ".webp") && s.bg !== later[i - 1]?.bg), "3~5장 배경");
+  console.log("배경 OK");
+}
+{ // 이펙트: 모든 캐릭터·적에 있고, 파일(과 그 안에서 부르는 파일)이 있음
+  const fs = require("fs"), path = require("path"), P = new Function(fs.readFileSync(__dirname + "/pfx.js", "utf8") + "; return PFX;")();
+  assert.deepStrictEqual([...D.characters, ...D.enemies].map(d => d.id).filter(id => !P.MAP[id]), [], "이펙트 없는 캐릭터");
+  const seen = new Set(), need = f => { if (seen.has(f)) return; seen.add(f); for (const [, r] of fs.readFileSync(f, "utf8").matchAll(/(?:from|import)\s*"(\.[^"]+)"/g)) need(path.join(path.dirname(f), r)); };
+  for (const set of Object.values(P.MAP)) for (const v of Object.values(set)) need(path.join(__dirname, "pfx/fx", (v.id || v) + ".js"));
+  need(path.join(__dirname, "pfx/fx/explosions/implosion.js"));
+  console.log("이펙트 OK");
 }

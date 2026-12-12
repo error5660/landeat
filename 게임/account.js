@@ -11,6 +11,8 @@ function isOpen(stages, stage, clears) {
   return i === 0 || clears[main[i - 1].id] > 0;
 }
 
+// 나중에 접속한 기기가 이김: 문서의 session 이 내 것이 아니면 저장하지 않음
+const takenOver = (doc, session) => !!doc?.session && doc.session !== session;
 async function createAccount(config) {
   const url = "https://www.gstatic.com/firebasejs/10.14.1/firebase-";
   const [app, au, fs] = await Promise.all(["app", "auth", "firestore-lite"].map(m => import(url + m + ".js")));
@@ -18,6 +20,13 @@ async function createAccount(config) {
   // 재화는 증감분으로 저장해 관리자의 지급·회수를 덮어쓰지 않음
   const inc = delta => Object.fromEntries(Object.entries(delta).map(([k, v]) => [k, fs.increment(v)]));
   const me = () => fs.doc(db, "users", auth.currentUser.uid);
+  const session = Date.now().toString(36) + Math.random().toString(36).slice(2);   // 이 탭의 표식
+  // 확인과 저장을 한 번에 해서, 밀려난 기기가 덮어쓰지 못하게 함
+  const guarded = write => fs.runTransaction(db, async t => {
+    if (takenOver((await t.get(me())).data(), session)) throw new Error("kicked");
+    write(t);
+  });
+  const update = values => guarded(t => t.update(me(), values));
   return {
     onUser: fn => au.onAuthStateChanged(auth, fn),
     signIn: () => au.signInWithPopup(auth, new au.GoogleAuthProvider()), // popup: redirect 는 github.io 에서 깨짐
@@ -27,9 +36,11 @@ async function createAccount(config) {
       const nick = fs.doc(db, "nicknames", nickname.toLowerCase());
       if ((await fs.getDoc(nick)).exists()) throw new Error("이미 있는 닉네임입니다");
       // 동시에 같은 이름을 만들면 보안 규칙이 뒤의 것을 거부함
-      await fs.writeBatch(db).set(nick, { uid: auth.currentUser.uid }).set(me(), { ...data, nickname }).commit();
+      await fs.writeBatch(db).set(nick, { uid: auth.currentUser.uid }).set(me(), { ...data, nickname, session }).commit();
     },
     uid: () => auth.currentUser.uid,
+    claim: () => fs.updateDoc(me(), { session }),
+    alive: async () => !takenOver((await fs.getDoc(me())).data(), session),
     // 게시된 게임 데이터: game/main {json} (Firestore 는 중첩 배열을 못 담아 문자열로 저장)
     async loadGame() { const d = (await fs.getDoc(fs.doc(db, "game", "main"))).data(); return d ? JSON.parse(d.json) : null; },
     loadAsset: async id => (await fs.getDoc(fs.doc(db, "assets", id))).data()?.data,
@@ -49,12 +60,12 @@ async function createAccount(config) {
     adminSet: (uid, values) => fs.updateDoc(fs.doc(db, "users", uid), values),
     saveRank: data => fs.setDoc(fs.doc(db, "ranking", auth.currentUser.uid), data),
     topRank: async () => (await fs.getDocs(fs.query(fs.collection(db, "ranking"), fs.orderBy("score", "desc"), fs.limit(50)))).docs.map(d => ({ uid: d.id, ...d.data() })),
-    saveSettings: (deck, skill) => fs.updateDoc(me(), { deck, skill }),
-    saveProgress: (progress, delta) => fs.updateDoc(me(), { ...progress, ...inc(delta) }),
+    saveSettings: (deck, skill) => update({ deck, skill }),
+    saveProgress: (progress, delta) => update({ ...progress, ...inc(delta) }),
     // 계정 초기화: 닉네임만 남기고 문서를 통째로 새로 씀. resets = 초기화한 시각 목록 (하루 3번 제한 확인용)
-    reset: (data, resets) => fs.setDoc(me(), { ...data, resets }),
+    reset: (data, resets) => guarded(t => t.set(me(), { ...data, resets, session })),
     // 클리어 횟수와 보상을 한 번에 저장
-    recordClear: (id, progress, delta) => fs.updateDoc(me(), { ...progress, ...inc(delta), ["clears." + id]: fs.increment(1) }),
+    recordClear: (id, progress, delta) => update({ ...progress, ...inc(delta), ["clears." + id]: fs.increment(1) }),
   };
 }
 // 하루(24시간) 안에 계정 초기화를 몇 번까지 허용할지
@@ -118,6 +129,8 @@ function withDefaults(base, data) {
   if (from < base.version) data = migrate(base, data);
   // 15 미만: 3~5장 적 편성 교체
   if (from >= 14 && from < 15) data = { ...data, stages: data.stages.map(s => { const b = /^s(\d+)$/.test(s.id) && +s.id.slice(1) > 80 && base.stages.find(x => x.id === s.id); return b ? { ...s, waves: structuredClone(b.waves) } : s; }) };
+  // 16 미만: 3~5장 배경과 강림 세기 교체
+  if (from < 16) data = { ...data, stages: data.stages.map(s => { const b = /^(s|adv)\d+$/.test(s.id) && base.stages.find(x => x.id === s.id); if (!b) return s; if (b.advent) return { ...s, waves: structuredClone(b.waves), desc: b.desc }; return +s.id.slice(1) > 80 ? { ...s, bg: b.bg } : s; }) };
   // 14 미만: 성장 속도·레벨 제한을 새 규칙으로, 2~5장과 지역 탐사의 적 세기도 새 값으로
   if (from < 14) {
     const c = base.config;
@@ -133,4 +146,4 @@ function withDefaults(base, data) {
   out.stages = dropTwins(base, out.stages);
   return { ...out, characters: art("sprite", out.characters), enemies: art("sprite", out.enemies), stages: art("bg", out.stages) };
 }
-if (typeof module !== "undefined") module.exports = { isOpen, NICK_RE, RESET_LIMIT, recentResets, migrate, withDefaults };
+if (typeof module !== "undefined") module.exports = { takenOver, isOpen, NICK_RE, RESET_LIMIT, recentResets, migrate, withDefaults };

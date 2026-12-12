@@ -107,23 +107,23 @@ function chapter2() {
 // CH2_POWER·CH_POWER 는 자동 전투로 맞춘 값: 2장 Lv18→34, 3장 26→36, 4장 38→52, 5장 52→70 덱이 겨우 깨는 세기
 const CH_REGIONS = [
   // 3장: 잿빛 왕국
-  ["잿빛 마을", "img_ashtown", "cinderdog slime ashknight scarecrow rat digger lantern", "gatelord", "무너진 성문,재 내린 골목,불탄 시장,종이 멈춘 광장,검은 우물,잿빛 언덕길,마지막 봉화,재의 영주", "재거인이 성문을 막고 있습니다. 새로운 적들이 기다립니다."],
-  ["깊은 광산", "img_mine", "digger golem cinderdog ashknight rat drummer vulture", "wormking", "갱도 입구,녹슨 선로,무너진 버팀목,수정 갱,지하 호수,끝없는 내리막,잠긴 화약고,심연의 주인", "해골 광부가 땅속으로 파고듭니다. 뒤를 비우지 마세요."],
-  ["마른 숲", "img_deadwood", "scarecrow crow vulture lantern frog cinderdog drummer", "elderwood", "가지만 남은 길,까마귀 둥지,뿌리 늪,주술사의 터,뒤틀린 고목,잿빛 덩굴,숲의 비명,굶주린 뿌리", "도깨비불이 발을 묶습니다. 멈추기 전에 밀어붙이세요."],
-  ["얼어붙은 국경", "img_blizzard", "ashknight boar lantern vulture ghost scarecrow digger", "whiteknight", "눈 덮인 초소,언 강,얼음 다리,설원 감시탑,눈사태 골짜기,서릿발 요새,북쪽 관문,돌아온 서리 거인", "잿빛 기사의 방패를 두드려 깨야 합니다."],
-  ["잿빛 왕성", "img_manor", "ashknight slime drummer scarecrow medic vulture cinderdog lantern", "ashlord", "왕성 외곽,불 꺼진 정원,긴 회랑,무기고,기사의 방,종탑,알현실 앞,잿빛 왕", "왕국을 태운 재의 군주가 기다립니다."],
+  ["잿빛 마을", "fort ashtown festival rain grave deadwood sunset lavacastle", "cinderdog slime ashknight scarecrow rat digger lantern", "gatelord", "무너진 성문,재 내린 골목,불탄 시장,종이 멈춘 광장,검은 우물,잿빛 언덕길,마지막 봉화,재의 영주", "재거인이 성문을 막고 있습니다. 새로운 적들이 기다립니다."],
+  ["깊은 광산", "mine factory deadwood crystal marsh mine factory void", "digger golem cinderdog ashknight rat drummer vulture", "wormking", "갱도 입구,녹슨 선로,무너진 버팀목,수정 갱,지하 호수,끝없는 내리막,잠긴 화약고,심연의 주인", "해골 광부가 땅속으로 파고듭니다. 뒤를 비우지 마세요."],
+  ["마른 숲", "deadwood autumn marsh bamboo manor jungle grave marsh", "scarecrow crow vulture lantern frog cinderdog drummer", "elderwood", "가지만 남은 길,까마귀 둥지,뿌리 늪,주술사의 터,뒤틀린 고목,잿빛 덩굴,숲의 비명,굶주린 뿌리", "도깨비불이 발을 묶습니다. 멈추기 전에 밀어붙이세요."],
+  ["얼어붙은 국경", "snow aurora icepalace blizzard snow fort aurora blizzard", "ashknight boar lantern vulture ghost scarecrow digger", "whiteknight", "눈 덮인 초소,언 강,얼음 다리,설원 감시탑,눈사태 골짜기,서릿발 요새,북쪽 관문,돌아온 서리 거인", "잿빛 기사의 방패를 두드려 깨야 합니다."],
+  ["잿빛 왕성", "fort manor temple factory manor school skytemple ashtown", "ashknight slime drummer scarecrow medic vulture cinderdog lantern", "ashlord", "왕성 외곽,불 꺼진 정원,긴 회랑,무기고,기사의 방,종탑,알현실 앞,잿빛 왕", "왕국을 태운 재의 군주가 기다립니다."],
   // 4장: 하늘섬
-  ["구름 바다", "img_skyisle", "harpy crow cloudling spark jelly ballista priest", "skywhale", "구름 나루,떠 있는 바위,바람 다리,하늘 고래 길,흰 절벽,무지개 끝,폭풍의 눈,구름 삼키는 것", "하피가 빠르게 파고듭니다. 앞줄을 두텁게 하세요."],
-  ["천공 신전", "img_skytemple", "gryphon golem priest harpy medic ballista spark", "highpriest", "신전 계단,부서진 기둥,기도의 방,해시계 마당,황금 회랑,봉인된 문,제단,신전의 태양", "타락한 신관이 적을 되살립니다. 신관부터 노리세요."],
-  ["번개 평원", "img_storm", "spark monkey cloudling harpy boar gryphon priest", "thunderbeast", "먹구름 들,벼락 맞은 나무,피뢰침 언덕,젖은 초원,돌개바람 길,천둥 협곡,번개 둥지,폭풍의 거인", "번개 도깨비가 능력을 봉인합니다."],
-  ["별똥별 분화구", "img_alien", "ballista rabbit gryphon cloudling mummy spark harpy", "starcolossus", "첫 번째 운석,식지 않은 땅,별가루 길,월식의 조각,보랏빛 안개,중력의 골,검은 핵,조각난 월식", "머리 위로 바위와 별이 쏟아집니다."],
-  ["용의 둥지", "img_volcano", "gryphon boar priest harpy slime cloudling ballista spark", "skydragon", "불길 어귀,용암 다리,달궈진 바위,재의 둥지,끓는 호수,화산 심장,불의 관문,타오르는 뿌리", "하늘용의 둥지입니다. 힘을 아끼지 마세요."],
+  ["구름 바다", "skyisle moon windmill aurora snow sakura storm skyisle", "harpy crow cloudling spark jelly ballista priest", "skywhale", "구름 나루,떠 있는 바위,바람 다리,하늘 고래 길,흰 절벽,무지개 끝,폭풍의 눈,구름 삼키는 것", "하피가 빠르게 파고듭니다. 앞줄을 두텁게 하세요."],
+  ["천공 신전", "skytemple desert temple meadow autumn crystal skytemple sunset", "gryphon golem priest harpy medic ballista spark", "highpriest", "신전 계단,부서진 기둥,기도의 방,해시계 마당,황금 회랑,봉인된 문,제단,신전의 태양", "타락한 신관이 적을 되살립니다. 신관부터 노리세요."],
+  ["번개 평원", "storm deadwood windmill marsh sandstorm nightdesert storm rain", "spark monkey cloudling harpy boar gryphon priest", "thunderbeast", "먹구름 들,벼락 맞은 나무,피뢰침 언덕,젖은 초원,돌개바람 길,천둥 협곡,번개 둥지,폭풍의 거인", "번개 도깨비가 능력을 봉인합니다."],
+  ["별똥별 분화구", "moon volcano aurora nightdesert alien void crystal alien", "ballista rabbit gryphon cloudling mummy spark harpy", "starcolossus", "첫 번째 운석,식지 않은 땅,별가루 길,월식의 조각,보랏빛 안개,중력의 골,검은 핵,조각난 월식", "머리 위로 바위와 별이 쏟아집니다."],
+  ["용의 둥지", "volcano lavacastle desert ashtown sunset volcano lavacastle autumn", "gryphon boar priest harpy slime cloudling ballista spark", "skydragon", "불길 어귀,용암 다리,달궈진 바위,재의 둥지,끓는 호수,화산 심장,불의 관문,타오르는 뿌리", "하늘용의 둥지입니다. 힘을 아끼지 마세요."],
   // 5장: 끝의 땅
-  ["용암 왕국", "img_lavacastle", "imp mummy magmaman icearcher golem reaper wraith", "lavaking", "검붉은 성벽,녹는 문,화염 시장,용광로,쇠사슬 다리,불의 근위대,왕좌의 불씨,불타는 태양왕", "용암 임프와 골렘이 성벽을 지킵니다."],
-  ["얼음 궁전", "img_icepalace", "wraith snowman icearcher imp yeti voidmite reaper", "icequeen", "수정 문,거울 복도,얼음 정원,언 분수,서리 계단,침묵의 방,얼음 왕좌,영원한 서리", "서리 망령이 발을 얼립니다."],
-  ["공허의 틈", "img_void", "voidmite ghost voidblob reaper twin wraith icearcher", "voideye", "금 간 하늘,뒤집힌 길,떠도는 잔해,소리 없는 들,그림자 다리,끝없는 낙하,틈의 눈,다시 뜬 월식", "쓰러뜨려도 갈라지는 공허의 적들입니다."],
-  ["잊힌 바다", "img_reef", "voidblob crab wraith magmaman jelly imp voidmite", "leviathan", "가라앉은 항구,산호 무덤,난파선 길,해류의 문,검은 산호,심해 절벽,파도의 끝,바다의 옛 주인", "잊힌 바다 밑에서 해룡이 깨어납니다."],
-  ["마지막 성", "img_void", "voidblob slime reaper magmaman ghost icearcher wraith imp", "voidemperor", "마지막 언덕,첫 번째 관문,두 번째 관문,세 번째 관문,근위대의 방,끝의 회랑,왕좌 앞,땅의 끝", "끝의 땅. 공허의 황제를 쓰러뜨리세요."],
+  ["용암 왕국", "lavacastle fort festival factory mine volcano sunset lavacastle", "imp mummy magmaman icearcher golem reaper wraith", "lavaking", "검붉은 성벽,녹는 문,화염 시장,용광로,쇠사슬 다리,불의 근위대,왕좌의 불씨,불타는 태양왕", "용암 임프와 골렘이 성벽을 지킵니다."],
+  ["얼음 궁전", "icepalace crystal snow aurora blizzard crystal icepalace aurora", "wraith snowman icearcher imp yeti voidmite reaper", "icequeen", "수정 문,거울 복도,얼음 정원,언 분수,서리 계단,침묵의 방,얼음 왕좌,영원한 서리", "서리 망령이 발을 얼립니다."],
+  ["공허의 틈", "void alien moon nightdesert grave crystal alien void", "voidmite ghost voidblob reaper twin wraith icearcher", "voideye", "금 간 하늘,뒤집힌 길,떠도는 잔해,소리 없는 들,그림자 다리,끝없는 낙하,틈의 눈,다시 뜬 월식", "쓰러뜨려도 갈라지는 공허의 적들입니다."],
+  ["잊힌 바다", "reef grave beach rain crystal reef sunset reef", "voidblob crab wraith magmaman jelly imp voidmite", "leviathan", "가라앉은 항구,산호 무덤,난파선 길,해류의 문,검은 산호,심해 절벽,파도의 끝,바다의 옛 주인", "잊힌 바다 밑에서 해룡이 깨어납니다."],
+  ["마지막 성", "deadwood fort temple skytemple manor crystal lavacastle void", "voidblob slime reaper magmaman ghost icearcher wraith imp", "voidemperor", "마지막 언덕,첫 번째 관문,두 번째 관문,세 번째 관문,근위대의 방,끝의 회랑,왕좌 앞,땅의 끝", "끝의 땅. 공허의 황제를 쓰러뜨리세요."],
 ];
 const CH_POWER = [
   3.43, 6.6, 6.78, 6.96, 3.09, 3.25, 3.12, 3.02,
@@ -144,19 +144,19 @@ const CH_POWER = [
 ];
 // 강림: 지역 탐사의 보스전. 깨면 30% 확률로 전용 캐릭터. ADV_POWER 는 자동 전투로 맞춘 적 배수
 const ADV = [
-  ["폭식의 두꺼비왕", "toadking", "slime", "frog", "두꺼비 장군 뚜비", 25],
-  ["성난 장독대 거인", "jarlord", "rat", "twin", "장독대 할머니", 30],
-  ["폭주 경운기", "tractor", "boar", "rat", "경운기 이장님", 35],
-  ["한밤의 도깨비대왕", "goblinlord", "ghost", "monkey", "방망이 깨비", 40],
-  ["폭풍 까치여왕", "magpiequeen", "crow", "jelly", "까치 우체부", 45],
-  ["천년 이무기", "imugi", "jelly", "frog", "아기 이무기 용용", 52],
-  ["검은 산군", "blacktiger", "boar", "monkey", "산군 잡는 포수", 60],
-  ["저승 뱃사공", "ferryman", "ghost", "mummy", "저승차사 김차사", 68],
-  ["타락한 해태", "darkhaetae", "golem", "slime", "아기 해태", 76],
-  ["천호 구미호", "gumiho", "ghost", "rabbit", "꼬마 구미호 미호", 85],
+  ["폭식의 두꺼비왕", "toadking", "slime", "frog", "두꺼비 장군 뚜비", 45],
+  ["성난 장독대 거인", "jarlord", "rat", "twin", "장독대 할머니", 50],
+  ["폭주 경운기", "tractor", "boar", "rat", "경운기 이장님", 55],
+  ["한밤의 도깨비대왕", "goblinlord", "ghost", "monkey", "방망이 깨비", 60],
+  ["폭풍 까치여왕", "magpiequeen", "crow", "jelly", "까치 우체부", 65],
+  ["천년 이무기", "imugi", "jelly", "frog", "아기 이무기 용용", 70],
+  ["검은 산군", "blacktiger", "boar", "monkey", "산군 잡는 포수", 75],
+  ["저승 뱃사공", "ferryman", "ghost", "mummy", "저승차사 김차사", 80],
+  ["타락한 해태", "darkhaetae", "golem", "slime", "아기 해태", 85],
+  ["천호 구미호", "gumiho", "ghost", "rabbit", "꼬마 구미호 미호", 90],
 ];
 const ADV_POWER = [
-  9.26, 11.96, 7.29, 8.4, 13.67, 6.82, 17.87, 24.89, 30.75, 24.54,
+  23.47, 28.44, 17.18, 17.67, 26.83, 11.73, 25.09, 29.99, 31.18, 25.37,
 ];
 function adventStages() {
   const bgs = ["img_deadwood", "img_ashtown", "img_mine", "img_manor", "img_storm", "img_reef", "img_blizzard", "img_void", "img_skytemple", "img_lavacastle"];
@@ -175,12 +175,12 @@ function adventStages() {
   });
 }
 function laterChapters() {
-  return CH_REGIONS.flatMap(([, bg, pool, boss, names, desc], reg) => names.split(",").map((name, j) => {
+  return CH_REGIONS.flatMap(([, bgs, pool, boss, names, desc], reg) => names.split(",").map((name, j) => {
     const i = reg * 8 + j, n = i + 81, ch = 3 + Math.floor(i / 40), isBossStage = j === 7, k = CH_POWER[i], r = v => Math.round(v * 100) / 100;
     const list = pool.split(" "), foes = Array.from({ length: Math.min(list.length, 3 + Math.floor(j / 2)) }, (_, x) => list[(j + x) % list.length]);
     const bosses = isBossStage ? [boss] : [];
     return {
-      id: "s" + n, bg, mode: "main", chapter: ch, name: `${n}. ${name}`, difficulty: 5, desc: isBossStage ? "보스전 · " + desc : desc,
+      id: "s" + n, bg: "img_" + bgs.split(" ")[j], mode: "main", chapter: ch, name: `${n}. ${name}`, difficulty: 5, desc: isBossStage ? "보스전 · " + desc : desc,
       baseHp: 90000 + i * 800 + (isBossStage ? 8000 : 0), limit: ch === 3 ? 8 : 7, ...(i % 40 === 39 ? { final: true } : {}),
       reward: { gems: 7, xpMin: 4200 + i * 70, xp: 6000 + i * 100, playerXp: 880 + i * 8 },
       first: { gems: isBossStage ? 50 : 25, xp: 1300 + i * 30, playerXp: 400 + i * 5 },
@@ -236,7 +236,7 @@ function matStages() {
   }));
 }
 const GAME_DATA = {
-  version: 15,
+  version: 16,
   config: {
     field: 1000,
     speed: 1.3,   // 전투 진행 속도 배수
