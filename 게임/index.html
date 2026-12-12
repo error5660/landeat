@@ -60,6 +60,7 @@
       <div id="cards">
         <button class="info-card" id="open-mission"><b>미션</b><small></small></button>
         <button class="info-card" id="open-att"><b>출석 보상</b><small></small></button>
+        <button class="info-card" id="open-rank"><b>랭킹</b><small>누가 가장 멀리 갔을까?</small></button>
         <div class="info-card news"><b>업데이트 소식</b><ul id="news"></ul></div>
       </div>
     </section>
@@ -74,6 +75,7 @@
       <div class="formation">
         <div class="fhead"><h2>출전 덱 <span id="count"></span></h2><span id="deck-sum"></span></div>
         <div id="slots"></div>
+        <div class="combobox"><button id="open-combos">조합 목록</button><span id="combo-on"></span></div>
         <div class="skillbox"><h2>기지 기술</h2><div id="skills"></div></div>
       </div>
       <div class="pane"><div id="deck-filter" class="filter"></div><div class="units rows" id="chars"></div></div>
@@ -104,6 +106,18 @@
       <aside class="side" id="hero"></aside>
     </section>
   </main>
+  <dialog id="combo-dialog" aria-label="캐릭터 조합">
+    <h2>캐릭터 조합</h2>
+    <p>적힌 캐릭터를 모두 편성하면 아군 전체가 강해져요.</p>
+    <div id="combo-list"></div>
+    <form method="dialog"><button>닫기</button></form>
+  </dialog>
+  <dialog id="rank-dialog" aria-label="랭킹">
+    <h2>랭킹</h2>
+    <p>메인 스토리를 많이 깬 순서, 같으면 플레이어 경험치 순서예요.</p>
+    <div id="rank-list"></div>
+    <form method="dialog"><button>닫기</button></form>
+  </dialog>
   <dialog id="quest-dialog" aria-label="출석과 미션">
     <div id="quest-tabs" class="row center"></div>
     <p id="quest-note"></p>
@@ -113,7 +127,7 @@
   <dialog id="settings-dialog" aria-label="설정">
     <h2>설정</h2>
     <div class="set-list">
-      <button id="set-sfx"></button><button id="set-music"></button><button disabled>그래픽 · 준비 중</button>
+      <button id="set-sfx"></button><button id="set-music"></button><button disabled>그래픽 · 준비 중</button><button id="set-tips">첫 판 안내 다시 보기</button>
     </div>
     <h2>계정</h2>
     <div class="set-list"><button id="logout" hidden>로그아웃</button><button id="reset" hidden>계정 초기화</button></div>
@@ -136,6 +150,7 @@
       <div class="chip money"><img class="px" data-icon="coin" alt="자원"><b id="money"></b><small id="money-max"></small></div>
       <div class="chip"><img class="px" data-icon="people" alt="출격"><span id="units"></span></div>
       <div class="chip stage"><span id="stage-name"></span><span id="time"></span></div>
+      <button id="speed" aria-label="2배속"></button>
       <button id="pause" aria-label="일시정지"><img class="px" data-icon="pause" alt=""></button>
     </div>
   </div>
@@ -145,6 +160,7 @@
     <button id="skill"><img class="px" id="skill-icon" alt=""><span id="skill-name"></span><b id="skill-uses"></b><span class="wait" id="skill-wait"></span></button>
   </div>
   <div id="deck"></div>
+  <div id="tips" role="dialog" aria-label="첫 판 안내" hidden><b></b><p></p><div class="row center"><button id="tip-skip">건너뛰기</button><button id="tip-next" class="primary">다음</button></div></div>
   <div id="over" hidden></div>
 </div>
 <div id="tools">

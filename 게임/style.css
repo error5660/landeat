@@ -128,7 +128,7 @@ dialog ul { list-style: none; padding: 0; line-height: 1.8; margin-bottom: 10px;
 #tiles small { font-size: 11px; line-height: 1.35; color: #cfeae0cc; word-break: keep-all; }
 @keyframes bob { to { transform: translateY(5px) rotate(-1.5deg); } }
 @keyframes glow { to { box-shadow: inset 2px 2px 0 var(--hi), 0 0 16px 4px #ff7a8588; } }
-#cards { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 10px; margin: 0 3px 8px; }
+#cards { display: grid; grid-template-columns: 1fr 1fr 1fr 2fr; gap: 10px; margin: 0 3px 8px; }
 .info-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px; background: #233a50; min-height: 92px; }
 .info-card img { width: 24px; height: 24px; opacity: .8; }
 .info-card small { color: #a5c9c6; }
@@ -147,7 +147,7 @@ dialog ul { list-style: none; padding: 0; line-height: 1.8; margin-bottom: 10px;
 .card.locked > img { filter: brightness(0); }
 @media (max-width: 760px) {
   #hud .cur img { width: 14px; height: 14px; } #hud { gap: 5px; } #lv { min-width: 70px; }
-  #tiles { gap: 6px; } #tiles small { display: none; } #cards { grid-template-columns: 1fr 1fr; } .info-card.news { grid-column: 1 / -1; }
+  #tiles { gap: 6px; } #tiles small { display: none; } #cards { grid-template-columns: 1fr 1fr 1fr; } .info-card.news { grid-column: 1 / -1; }
   #menu header { padding: 6px 8px; gap: 6px; }
 }
 @media (max-height: 460px) { #hero-scene { height: 38dvh; margin-bottom: 10px; } #tiles { margin-bottom: 10px; } .info-card { min-height: 70px; } }
@@ -262,6 +262,8 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 #actives img { width: 32px; height: 32px; }
 #pause { padding: 8px 14px; min-width: 48px; min-height: 44px; }
 #pause img { width: 26px; height: 26px; }
+#speed { min-height: 44px; min-width: 64px; padding: 4px 8px; white-space: nowrap; }
+#speed[aria-pressed="true"] { background: #e08a2e; --hi: #ffc15e; }
 #top .money { font-size: 22px; }
 #deck { gap: 5px; padding: 2px 8px max(6px, env(safe-area-inset-bottom)); }
 .slot { height: clamp(72px, 23dvh, 116px); border-width: 3px; transition: background .15s; }
@@ -447,3 +449,13 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-are
 .quest.today { border-color: var(--gold); } .quest.got { opacity: .55; }
 .quest button { min-width: 72px; } .quest em { font-style: normal; font-size: 12px; }
 .quest .meter i { background: linear-gradient(#d5eee6, #5b91a3); }
+
+/* 조합 · 랭킹 · 칭호 · 첫 판 안내 */
+.combobox { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--gold); }
+.combobox button { padding: 3px 8px; white-space: nowrap; }
+#combo-dialog, #rank-dialog { width: min(480px, 94vw); padding: 12px; }
+#combo-list, #rank-list { display: grid; gap: 6px; margin: 8px 0 10px; }
+#who[data-title]:not([data-title=""])::before { content: "「" attr(data-title) "」 "; font-size: 11px; color: var(--gold); white-space: nowrap; }
+#tips { position: absolute; z-index: 30; top: 18%; left: 50%; transform: translateX(-50%); width: min(380px, 90vw); padding: 12px 16px; background: #233a50; border: 3px solid var(--gold); text-align: center; word-break: keep-all; }
+#tips p { margin: 8px 0 10px; line-height: 1.5; }
+.spot { outline: 4px solid var(--gold); outline-offset: 2px; filter: brightness(1.25); }

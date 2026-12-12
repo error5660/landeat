@@ -129,7 +129,7 @@ function matStages() {
   })));
 }
 const GAME_DATA = {
-  version: 10,
+  version: 11,
   config: {
     field: 1000,
     speed: 1.3,   // 전투 진행 속도 배수
@@ -157,6 +157,26 @@ const GAME_DATA = {
       { id: "ent",   name: "느곰마엔터테인먼트",     tag: "오늘 밤 무대의 주인공은 누구?", theme: "stage", color: "#7b1fa2", color2: "#ff4081", start: "", end: "", art: ["ent7", "ent5", "ent1", "ent3"] },
       { id: "pol",   name: "비리경찰팀",             tag: "우리만의 규칙으로 전장을 통제한다", theme: "city", color: "#1a237e", color2: "#ff1744", start: "", end: "", art: ["pol7", "pol5", "pol1", "pol3"] },
       { id: "space", name: "모종지구탐험대",         tag: "미지의 행성에서 온 신호를 따라서", theme: "space", color: "#006064", color2: "#7c4dff", start: "", end: "", art: ["space7", "space6", "space1", "space2"] },
+    ],
+    // 캐릭터 조합: chars 를 모두 편성하면 아군 전체에 적용. hp·atk·speed 는 배수, cooldown 은 재생산 대기 배수, money 는 시작 자금 추가
+    combos: [
+      { name: "동네 친구들", chars: ["dudu", "minchul", "tupac"], type: "hp", v: 1.1 },
+      { name: "총알 세례", chars: ["choi", "daechul"], type: "atk", v: 1.1 },
+      { name: "보건실 단골", chars: ["nurse", "einstein"], type: "hp", v: 1.12 },
+      { name: "밤샘 파티", chars: ["dj", "bam"], type: "speed", v: 1.2 },
+      { name: "먹거리 장터", chars: ["bungeo", "tteok", "kimjang"], type: "money", v: 300 },
+      { name: "탐험대", chars: ["haenyeo", "hunter", "camel"], type: "atk", v: 1.15 },
+      { name: "힘센 사람들", chars: ["lais", "locke"], type: "atk", v: 1.08 },
+      { name: "운동부", chars: ["son", "univ4"], type: "speed", v: 1.15 },
+      { name: "시험 기간", chars: ["univ2", "univ6"], type: "cooldown", v: 0.9 },
+      { name: "캠퍼스 최강", chars: ["univ5", "univ7"], type: "atk", v: 1.2 },
+      { name: "교수 회의", chars: ["prof", "univ7"], type: "cooldown", v: 0.85 },
+      { name: "무대 위", chars: ["ent1", "ent5"], type: "speed", v: 1.2 },
+      { name: "방송 사고", chars: ["ent4", "ent6"], type: "atk", v: 1.12 },
+      { name: "순찰 중", chars: ["pol1", "pol6"], type: "hp", v: 1.15 },
+      { name: "수사반", chars: ["pol2", "pol5"], type: "cooldown", v: 0.9 },
+      { name: "우주선 정비", chars: ["space1", "space5"], type: "hp", v: 1.12 },
+      { name: "별똥별", chars: ["space2", "space6"], type: "atk", v: 1.12 },
     ],
     power: { max: { levels: 10, add: 50, cost: 200 }, regen: { levels: 10, add: 3, cost: 200 } },     // 비용 = cost × 다음 단계
   },
@@ -364,6 +384,10 @@ const GAME_DATA = {
       { enemy: "rat", at: 3, count: 25, every: 4, hpMult: 1.5, atkMult: 1.3 }, { enemy: "ghost", at: 15, count: 10, every: 10 }, { enemy: "witch", at: 30, count: 5, every: 18 }, { enemy: "jammer", at: 45, count: 5, every: 18 }] },
     { id: "s5", bg: "castle", mode: "main", name: "5. 대왕의 성", baseHp: 6000, limit: 10, reward: { xpMin: 650, xp: 1000, playerXp: 300 }, first: { gems: 10 }, waves: [
       { enemy: "slime", at: 3, count: 40, every: 4, hpMult: 1.8, atkMult: 1.5 }, { enemy: "boar", at: 20, count: 10, every: 14 }, { enemy: "witch", at: 40, count: 5, every: 20 }, { enemy: "golem", at: 50, count: 4, every: 30 }, { enemy: "boss", at: 90, count: 1, every: 1 }] },
+    { id: "s6", bg: "img_meadow", mode: "main", name: "6. 성 밖 들판", difficulty: 2, baseHp: 6400, limit: 10, reward: { xpMin: 720, xp: 1060, playerXp: 311 }, first: { gems: 10, xp: 190, playerXp: 95 }, desc: "대왕은 도망쳤습니다. 들판에서 흔적을 쫓으세요. 빠른 들쥐 떼를 막을 앞줄이 필요합니다.", waves: [
+      { enemy: "slime", at: 3, count: 24, every: 5, hpMult: 1.75, atkMult: 1.45 }, { enemy: "rat", at: 12, count: 14, every: 6, hpMult: 1.05, atkMult: 1 }, { enemy: "crow", at: 40, count: 5, every: 16 }] },
+    { id: "s7", bg: "img_windmill", mode: "main", name: "7. 풍차 언덕", difficulty: 2, baseHp: 6800, limit: 10, reward: { xpMin: 770, xp: 1115, playerXp: 322 }, first: { gems: 10, xp: 204, playerXp: 102 }, desc: "멧돼지가 앞줄을 들이받습니다. 체력이 높은 캐릭터로 버티세요.", waves: [
+      { enemy: "slime", at: 3, count: 24, every: 5, hpMult: 1.85, atkMult: 1.5 }, { enemy: "crow", at: 18, count: 7, every: 12, hpMult: 1.05, atkMult: 1.05 }, { enemy: "boar", at: 40, count: 4, every: 24 }] },
     { id: "s8", bg: "img_factory", mode: "main", name: "8. 공사장 입구", difficulty: 2, baseHp: 7200, limit: 10, reward: { xpMin:  819,  xp:  1170,  playerXp:  333 }, first: { gems:  10,  xp:  216,  playerXp:  108 }, desc: "쌍둥이 말랑이가 처치 후 분열하므로 범위 공격 캐릭터가 유리합니다.", waves: [
       { enemy:  "slime",  at:  3,  count:  24,  every:  5,  hpMult:  1.9,  atkMult:  1.55 }, { enemy:  "rat",  at:  14,  count:  10,  every:  7,  hpMult:  1.1,  atkMult:  1.05 }, { enemy:  "twin",  at:  42,  count:  4,  every:  22 }] },
     { id: "s9", bg: "img_marsh", mode: "main", name: "9. 진흙 배수로", difficulty: 2, baseHp: 7600, limit: 10, reward: { xpMin:  865,  xp:  1236,  playerXp:  344 }, first: { gems:  10,  xp:  230,  playerXp:  115 }, desc: "느려짐 면역인 독두꺼비를 상대하면서 메즈 종류를 다양하게 활용하도록 유도합니다.", waves: [

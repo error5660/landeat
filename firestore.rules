@@ -28,6 +28,16 @@ service cloud.firestore {
       allow update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.nickname == resource.data.nickname;
     }
+    // 랭킹: 로그인한 사람은 모두 읽기, 쓰기는 자기 것만 (닉네임은 계정과 같아야 함)
+    match /ranking/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nickname', 'title', 'stories', 'level', 'score'])
+        && request.resource.data.nickname == get(/databases/$(database)/documents/users/$(uid)).data.nickname
+        && request.resource.data.title is string && request.resource.data.title.size() <= 20
+        && request.resource.data.stories is int && request.resource.data.stories >= 0 && request.resource.data.stories <= 200
+        && request.resource.data.level is int && request.resource.data.score is number;
+    }
     match /nicknames/{name} {
       allow get: if request.auth != null;
       // 새로 만들기만 가능(덮어쓰기 불가 = 중복 금지), 계정당 1개

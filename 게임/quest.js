@@ -37,6 +37,23 @@ const Quest = (() => {
       ["m5", "출석 20일", "att", 20, { gems: 300 }],
     ],
   };
+  // [id, 칭호, 조건 설명, 세는 기록, 목표, 보석]. story·ch1·ch2·owned 는 화면에서 계산해 넘기고, 나머지는 누적 기록
+  const ACH = [
+    ["a1", "새내기", "첫 승리", "win", 1, 20],
+    ["a2", "전투광", "전투 100번 승리", "win", 100, 100],
+    ["a3", "백전노장", "전투 500번 승리", "win", 500, 300],
+    ["a4", "청소부", "적 1000마리 처치", "kill", 1000, 100],
+    ["a5", "일당백", "적 10000마리 처치", "kill", 10000, 300],
+    ["a6", "보스 사냥꾼", "보스 50마리 처치", "boss", 50, 200],
+    ["a7", "모험가", "메인 스토리 20개 클리어", "story", 20, 100],
+    ["a8", "왕을 꺾은 자", "1장 끝까지 클리어", "ch1", 1, 200],
+    ["a9", "달을 되찾은 자", "2장 끝까지 클리어", "ch2", 1, 500],
+    ["a10", "수집가", "캐릭터 15명 보유", "owned", 15, 100],
+    ["a11", "도감의 주인", "캐릭터 40명 보유", "owned", 40, 500],
+    ["a12", "큰손", "캐릭터 모집 100번", "pull", 100, 200],
+    ["a13", "개근상", "출석 30일", "att", 30, 300],
+    ["a14", "훈련 교관", "캐릭터 레벨 업 500번", "lvup", 500, 200],
+  ];
   const ymd = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
   const keys = now => {
     const d = new Date(now), monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
@@ -50,7 +67,8 @@ const Quest = (() => {
   }
   function add(u, counts, now) {
     const q = roll(u, now);
-    for (const p in MISSIONS) for (const [k, n] of Object.entries(counts)) if (n) q[p].c[k] = (q[p].c[k] || 0) + n;
+    q.life = q.life || {};
+    for (const c of [q.life, ...Object.keys(MISSIONS).map(p => q[p].c)]) for (const [k, n] of Object.entries(counts)) if (n) c[k] = (c[k] || 0) + n;
     return true;
   }
   function give(u, reward) {
@@ -84,7 +102,29 @@ const Quest = (() => {
     u.quest.att = { day: keys(now).day, n: a.total + 1 };
     return add(u, { att: 1 }, now);
   }
+  function achievements(u, stats = {}) {
+    const q = roll(u), all = { ...q.life, ...stats };
+    return ACH.map(([id, title, name, stat, goal, gems]) => {
+      const have = Math.min(goal, all[stat] || 0), got = !!q.ach?.includes(id);
+      return { id, title, name, goal, have, reward: { gems }, got, ready: !got && have >= goal, worn: q.title === id };
+    });
+  }
+  function claimAch(u, id, stats) {
+    const a = achievements(u, stats).find(x => x.id === id);
+    if (!a?.ready) return false;
+    u.quest.ach = [...(u.quest.ach || []), id];
+    give(u, a.reward);
+    return true;
+  }
+  // 받은 업적의 칭호만 달 수 있음. 달고 있는 것을 다시 누르면 뗌
+  function wear(u, id) {
+    const q = roll(u);
+    if (!q.ach?.includes(id)) return false;
+    q.title = q.title === id ? "" : id;
+    return true;
+  }
+  const title = u => ACH.find(a => a[0] === u.quest?.title)?.[1] || "";
   const claimable = (u, now) => Object.keys(MISSIONS).reduce((n, p) => n + list(u, p, now).filter(m => m.ready).length, 0);
-  return { ATT, MISSIONS, roll, add, list, claim, attendance, checkIn, claimable };
+  return { ATT, MISSIONS, ACH, achievements, claimAch, wear, title, roll, add, list, claim, attendance, checkIn, claimable };
 })();
 if (typeof module !== "undefined") module.exports = Quest;

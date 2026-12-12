@@ -6,6 +6,7 @@ const NICK_RE = /^[가-힣a-zA-Z0-9]{2,10}$/;
 function isOpen(stages, stage, clears) {
   if (stage.days && !stage.days.includes(new Date().getDay())) return false;   // 요일 스테이지
   if (stage.mode !== "main") return true;
+  if (clears[stage.id] > 0) return true;                                      // 나중에 앞에 스테이지가 끼워져도 깬 곳은 계속 열림
   const main = stages.filter(s => s.mode === "main"), i = main.indexOf(stage);
   return i === 0 || clears[main[i - 1].id] > 0;
 }
@@ -46,6 +47,8 @@ async function createAccount(config) {
     async loadBackup() { const d = (await fs.getDoc(fs.doc(db, "game", "backup"))).data(); return d ? JSON.parse(d.json) : null; },
     users: async () => (await fs.getDocs(fs.collection(db, "users"))).docs.map(d => ({ uid: d.id, ...d.data() })),
     adminSet: (uid, values) => fs.updateDoc(fs.doc(db, "users", uid), values),
+    saveRank: data => fs.setDoc(fs.doc(db, "ranking", auth.currentUser.uid), data),
+    topRank: async () => (await fs.getDocs(fs.query(fs.collection(db, "ranking"), fs.orderBy("score", "desc"), fs.limit(50)))).docs.map(d => ({ uid: d.id, ...d.data() })),
     saveSettings: (deck, skill) => fs.updateDoc(me(), { deck, skill }),
     saveProgress: (progress, delta) => fs.updateDoc(me(), { ...progress, ...inc(delta) }),
     // 계정 초기화: 닉네임만 남기고 문서를 통째로 새로 씀. resets = 초기화한 시각 목록 (하루 3번 제한 확인용)
@@ -91,11 +94,12 @@ function migrate(base, data) {
 const dropCave = list => list.filter(s => s.id !== "e1");
 // 코드에 새로 생긴 캐릭터를 게시본에 추가
 const addMissing = (base, list) => [...list, ...base.filter(x => !list.some(y => y.id === x.id)).map(x => structuredClone(x))];
-// 코드에 새로 생긴 스테이지를 게시본에 추가 (메인은 마지막 메인 스테이지 뒤, 나머지는 끝)
+// 코드에 새로 생긴 스테이지를 게시본에 추가 (메인은 코드에서 바로 앞 스테이지 뒤, 나머지는 끝)
 function addStages(base, data) {
   const stages = [...data.stages];
   for (const s of base.stages) if (!stages.some(x => x.id === s.id)) {
-    const at = s.mode === "main" ? stages.map(x => x.mode).lastIndexOf("main") + 1 : stages.length;
+    const before = base.stages.slice(0, base.stages.indexOf(s)).reverse().find(x => x.mode === "main" && stages.some(y => y.id === x.id));
+    const at = s.mode !== "main" ? stages.length : before ? stages.findIndex(y => y.id === before.id) + 1 : stages.map(x => x.mode).lastIndexOf("main") + 1;
     stages.splice(at, 0, structuredClone(s));
   }
   return stages;

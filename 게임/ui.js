@@ -106,14 +106,14 @@ function menu() {
   }));
   $("#deck-sum").textContent = `코스트 합계 ${pick.deck.reduce((t, id) => t + (D.characters.find(c => c.id === id)?.cost || 0), 0)}`;
   fill("#skills", D.baseSkills, s => [Art.img(Art.icon(s.id)), make("b", "", s.name), make("small", "", `${s.uses}회`)], s => pick.skill === s.id, s => { pick.skill = s.id; saveDeck(); });
-  growthMenu(); codexMenu(); gachaMenu();
+  growthMenu(); codexMenu(); gachaMenu(); comboMenu();
   swapIn($("#hero"), focus); swapIn($("#codex-view"), codexTab + codexFocus);
   header(); lobby();
   $("#count").textContent = `${pick.deck.length}/8`;
   $("#start").disabled = !pick.deck.length || !pick.stage;
 }
 // ---- 메인 로비: 헤더(레벨·재화), 배너(현재 스테이지), 소식 ----
-const NEWS = ["메인 스토리 2장 '달을 삼킨 자' 40스테이지가 열렸어요", "출석 보상과 일일·주간·월간 미션이 생겼어요", "요일마다 다른 진화 재료 스테이지가 열려요"];
+const NEWS = ["랭킹, 업적·칭호, 캐릭터 조합이 생겼어요", "전투 화면에서 2배속을 켤 수 있어요", "메인 스토리에 6·7스테이지가 추가됐어요"];
 // 숫자가 바뀌면 세어 올라가며 튐
 function tick(node, to) {
   const from = Number(node.dataset.v);
@@ -128,6 +128,7 @@ function tick(node, to) {
 function header() {
   const pl = Growth.playerLevel(D, user), per = D.config.player.xpPerLevel;
   $("#lvnum").textContent = "Lv" + pl;
+  $("#who").dataset.title = Quest.title(user);
   $("#lvfill").style.width = user.playerXp % per / per * 100 + "%";
   $("#lv").title = `다음 레벨까지 ${per - user.playerXp % per} 경험치`;
   tick($("#cur-gems"), user.gems); tick($("#cur-xp"), user.xp); for (const k in Growth.MATS) tick($("#cur-mat-" + k), user.mats[k]);
@@ -156,17 +157,55 @@ function lobby() {
   });
   $("#slots").replaceChildren(...slots);
 }
+// ---- 캐릭터 조합 ----
+const comboText = c => c.type === "money" ? `시작 자금 +${c.v}` : c.type === "cooldown" ? `재생산 대기 -${Math.round((1 - c.v) * 100)}%` : `${{ hp: "체력", atk: "공격력", speed: "이동 속도" }[c.type]} +${Math.round((c.v - 1) * 100)}%`;
+function comboMenu() {
+  const on = Growth.combos(D, pick.deck), char = id => D.characters.find(c => c.id === id);
+  $("#combo-on").textContent = on.length ? on.map(c => `${c.name}: ${comboText(c)}`).join(" · ") : "발동한 조합 없음";
+  const rank = c => on.includes(c) ? 2 : c.chars.every(id => Growth.owned(user, char(id))) ? 1 : 0;
+  $("#combo-list").replaceChildren(...(D.config.combos || []).filter(c => c.chars.every(char)).sort((a, b) => rank(b) - rank(a)).map(c => {
+    const use = make("button", rank(c) === 1 ? "primary" : "", rank(c) === 2 ? "발동 중" : rank(c) ? "편성하기" : "미보유");
+    use.disabled = rank(c) !== 1;
+    // 조합 캐릭터를 덱 앞에 넣고, 넘치면 뒤에서 뺌
+    use.onclick = () => { pick.deck = [...c.chars, ...pick.deck.filter(id => !c.chars.includes(id))].slice(0, 8); saveDeck(); menu(); };
+    return make("div", "quest" + (rank(c) === 2 ? " today" : "") + (rank(c) ? "" : " got"),
+      make("span", "", make("b", "", `${c.name} · ${comboText(c)}`), make("small", "", c.chars.map(id => Growth.owned(user, char(id)) ? char(id).name : "???").join(" + "))), use);
+  }));
+}
+$("#open-combos").onclick = () => $("#combo-dialog").showModal();
+// ---- 랭킹 ----
+function publishRank() {
+  if (!account || PREVIEW) return;
+  const stories = D.stages.filter(s => s.mode === "main" && user.clears[s.id]).length;
+  // 저장 대기열에 넣지 않음: 랭킹이 실패해도 게임 저장은 계속돼야 함
+  account.saveRank({ nickname: user.nickname, title: Quest.title(user), stories, level: Growth.playerLevel(D, user), score: stories * 1e7 + Math.min(user.playerXp, 1e7 - 1) })
+    .catch(e => console.warn("랭킹 저장 실패", e));
+}
+$("#open-rank").onclick = async () => {
+  const say = text => $("#rank-list").replaceChildren(make("p", "", text));
+  $("#rank-dialog").showModal();
+  if (!account || PREVIEW) return say("로그인하면 랭킹을 볼 수 있어요.");
+  say("불러오는 중…");
+  try {
+    const list = await account.topRank();
+    if (!list.length) return say("아직 기록이 없어요.");
+    $("#rank-list").replaceChildren(...list.map((r, i) => make("div", "quest" + (r.uid === account.uid() ? " today" : ""),
+      make("em", "", `${i + 1}위`), make("span", "", make("b", "", String(r.nickname)), make("small", "", r.title ? String(r.title) : "")),
+      make("em", "", `${r.stories}스테이지 · Lv${r.level}`))));
+  } catch (e) { console.error(e); say("랭킹을 불러오지 못했어요. 잠시 뒤에 다시 해 주세요."); }
+};
 // ---- 출석 · 미션 ----
 let questTab = "att";
-const PERIODS = [["att", "출석", ""], ["day", "일일", "매일 0시에 새로 시작해요"], ["week", "주간", "월요일 0시에 새로 시작해요"], ["month", "월간", "매달 1일에 새로 시작해요"]];
+const PERIODS = [["att", "출석", ""], ["day", "일일", "매일 0시에 새로 시작해요"], ["week", "주간", "월요일 0시에 새로 시작해요"], ["month", "월간", "매달 1일에 새로 시작해요"], ["ach", "업적", "업적을 받으면 칭호를 달 수 있어요"]];
+const achStats = () => ({ story: D.stages.filter(s => s.mode === "main" && user.clears[s.id]).length, ch1: +!!user.clears.s40, ch2: +!!user.clears.s80, owned: D.characters.filter(c => Growth.owned(user, c)).length });
 const rewardText = r => [r.gems && `보석 ${r.gems}`, r.xp && `경험치 ${r.xp}`, ...Object.entries(r.mats || {}).map(([k, v]) => `${Growth.MATS[k]} ${v}`)].filter(Boolean).join(" · ");
 function questMenu() {
-  const att = Quest.attendance(user), ready = Quest.claimable(user);
+  const att = Quest.attendance(user), achs = Quest.achievements(user, achStats()), achReady = achs.filter(a => a.ready).length, ready = Quest.claimable(user) + achReady;
   const card = (id, text, hot) => { $(id + " small").textContent = text; $(id).classList.toggle("hot", hot); };
   card("#open-att", att.ready ? "오늘 보상을 받으세요!" : "오늘은 받았어요", att.ready);
-  card("#open-mission", ready ? `받을 보상 ${ready}개!` : "일일 · 주간 · 월간", ready > 0);
+  card("#open-mission", ready ? `받을 보상 ${ready}개!` : "일일 · 주간 · 월간 · 업적", ready > 0);
   $("#quest-tabs").replaceChildren(...PERIODS.map(([id, name]) => {
-    const n = id === "att" ? +att.ready : Quest.list(user, id).filter(m => m.ready).length;
+    const n = id === "att" ? +att.ready : id === "ach" ? achReady : Quest.list(user, id).filter(m => m.ready).length;
     const b = make("button", questTab === id ? "on" : "", name + (n ? ` (${n})` : ""));
     b.setAttribute("aria-pressed", questTab === id);
     b.onclick = () => { questTab = id; menu(); };
@@ -185,6 +224,12 @@ function questMenu() {
         make("span", "", make("b", "", `${i + 1}일차`), make("small", "", rewardText(r))),
         today && att.ready ? claim("받기", true, () => Quest.checkIn(user)) : make("em", "", got ? "✓ 받음" : ""));
     }));
+  } else if (questTab === "ach") {
+    $("#quest-note").textContent = PERIODS.find(x => x[0] === questTab)[2];
+    $("#quest-list").replaceChildren(...achs.map(a => make("div", "quest" + (a.worn ? " today" : ""),
+      make("span", "", make("b", "", `「${a.title}」 ${a.name}`), make("small", "", rewardText(a.reward)), bar(a.have, a.goal)),
+      a.got ? claim(a.worn ? "칭호 떼기" : "칭호 달기", true, () => Quest.wear(user, a.id) && (setTimeout(publishRank), true))
+        : claim(a.ready ? "받기" : `${a.have}/${a.goal}`, a.ready, () => Quest.claimAch(user, a.id, achStats())))));
   } else {
     $("#quest-note").textContent = PERIODS.find(x => x[0] === questTab)[2];
     $("#quest-list").replaceChildren(...Quest.list(user, questTab).map(m => make("div", "quest" + (m.got ? " got" : ""),
@@ -474,11 +519,13 @@ function sceneFrame(now) {
 function start() {
   saveDeck();
   PFX.prepare(pick.deck);
-  B = createBattle(Growth.battleData(D, user), pick.stage, pick.deck, pick.skill, Growth.playerLevel(D, user));
+  B = createBattle(Growth.battleData(D, user, pick.deck), pick.stage, pick.deck, pick.skill, Growth.playerLevel(D, user));
   paused = false; money = null;
+  const seen = localStorage.getItem("tips");
+  if (seen === "again" || (!seen && !Object.keys(user.clears).length)) { paused = true; showTip(0); } else showTip(-1);
   $("#menu").hidden = true; $("#battle").hidden = false; $("#over").hidden = true;
   $("#stage-name").textContent = B.stage.name;
-  banner("전투 시작!");
+  banner(["전투 시작!", ...Growth.combos(D, pick.deck).map(c => c.name)].join(" · "));
   $("#deck").replaceChildren(); $("#actives").replaceChildren();
   $("#skill-icon").src = Art.icon(B.skill.id).toDataURL();
   $("#skill-name").textContent = B.skill.name;
@@ -509,6 +556,31 @@ function banner(text) {
   b.textContent = text;
   b.animate([{ transform: "translateX(-100%)", opacity: 0 }, { transform: "none", opacity: 1, offset: .25 }, { transform: "none", opacity: 1, offset: .75 }, { transform: "translateX(100%)", opacity: 0 }], 1300);
 }
+
+// ---- 첫 판 안내: 전투를 멈춘 채 버튼을 하나씩 짚어 줌 ----
+const TIPS = [
+  [null, "땅따먹기에 오신 걸 환영해요", "내 캐릭터를 보내서 왼쪽의 적 기지를 부수면 승리해요. 오른쪽 내 기지가 부서지면 져요."],
+  ["#deck", "캐릭터 내보내기", "아래 캐릭터를 누르면 돈을 쓰고 출격해요. 돈은 시간이 지나면 저절로 모여요."],
+  ["#wallet", "지갑 올리기", "지갑 레벨을 올리면 돈이 더 빨리, 더 많이 모여요. 초반에 한두 번 올리면 좋아요."],
+  ["#skill", "기지 기술", "위험할 때 누르세요. 횟수가 정해져 있어요."],
+  ["#speed", "2배속", "전투를 두 배 빠르게 볼 수 있어요. 이제 시작해 볼까요?"],
+];
+let tip = -1;
+function showTip(i) {
+  document.querySelector(".spot")?.classList.remove("spot");
+  tip = i;
+  const t = TIPS[i];
+  $("#tips").hidden = !t;
+  if (!t) return;
+  const [target, head, text] = t;
+  if (target) $(target).classList.add("spot");
+  $("#tips b").textContent = head; $("#tips p").textContent = text;
+  $("#tip-next").textContent = i === TIPS.length - 1 ? "시작!" : "다음";
+}
+function endTips() { showTip(-1); paused = false; localStorage.setItem("tips", "done"); }
+$("#tip-next").onclick = () => tip === TIPS.length - 1 ? endTips() : showTip(tip + 1);
+$("#tip-skip").onclick = endTips;
+$("#set-tips").onclick = () => { localStorage.setItem("tips", "again"); $("#set-tips").textContent = "다음 전투에서 보여 드려요"; };
 
 function overlay(title) {
   const panel = make("div", "panel", make("h2", "", title));
@@ -578,7 +650,7 @@ function loop(now) {
   if (B) {
     if (!paused && !B.result) {
       const old = new Set(B.fx);
-      B.step(dt * (D.config.speed || 1));
+      for (let n = fast ? 2 : 1; n && !B.result; n--) B.step(dt * (D.config.speed || 1));
       for (const x of B.fx) if (!old.has(x)) play(x.sound);
       if (B.result) play(D.config.sounds?.[B.result]);
       let got = "";
@@ -592,6 +664,7 @@ function loop(now) {
         const fresh = D.characters.filter(c => Growth.owned(user, c) && !before.includes(c)).map(c => c.name);
         got = `${fresh.length ? " 새 캐릭터: " + fresh.join(", ") + " ·" : ""}${r.gems ? " 보석 +" + r.gems + " ·" : ""} 경험치 +${r.xp}${Object.entries(r.mats).map(([k, v]) => ` · ${Growth.MATS[k]} +${v}`).join("")}${r.bonus ? ` (실력 보너스 +${r.bonus})` : ""}`;
         if (account) save(() => account.recordClear(id, progress, delta));
+        publishRank();
       }
       if (B.result) Juice.wipe(() => {
         overlay(B.result === "win" ? "승리!" + got : "패배…");
@@ -616,6 +689,10 @@ document.querySelectorAll("[data-mat]").forEach(n => n.src = Art.mat(n.dataset.m
 document.querySelectorAll("[data-big]").forEach(n => n.getContext("2d").drawImage(Art.big(n.dataset.big), 0, 0));
 $("#wallet").onclick = () => !paused && Sound.sfx(B.upgradeWallet() ? "upgrade" : "deny");
 $("#skill").onclick = () => !paused && Sound.sfx(B.useSkill() ? "skill" : "deny");
+let fast = localStorage.getItem("fast") === "1";
+const speedLabel = () => { $("#speed").textContent = fast ? "▶▶ 2배" : "▶ 1배"; $("#speed").setAttribute("aria-pressed", fast); };
+$("#speed").onclick = () => { fast = !fast; localStorage.setItem("fast", fast ? "1" : "0"); speedLabel(); };
+speedLabel();
 $("#pause").onclick = () => { if (!B.result) { paused = true; overlay("일시정지"); } };
 document.addEventListener("visibilitychange", () => { if (document.hidden && B && !B.result) { paused = true; overlay("일시정지"); } });
 // ---- 로그인·저장 ----
@@ -658,6 +735,7 @@ function enter(data) {
   synced = Growth.state(user);
   $("#gate").hidden = true; $("#menu").hidden = false;
   go("home");
+  publishRank();
 }
 async function signedIn(u) {
   pending.length = 0; $("#saved").textContent = "";

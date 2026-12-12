@@ -80,10 +80,14 @@ const Growth = (() => {
     return out;
   }
   // 전투에 넘길 데이터: 캐릭터 성장 + 지갑 영구 파워업
-  function battleData(D, u) {
-    const w = D.config.wallet, p = D.config.power;
-    return { ...D, characters: D.characters.map(c => grown(D, u, c)),
-      config: { ...D.config, wallet: { ...w, max: w.max + p.max.add * u.power.max, regen: w.regen + p.regen.add * u.power.regen } } };
+  const combos = (D, deck) => (D.config.combos || []).filter(c => c.chars.every(id => deck.includes(id)));
+  function battleData(D, u, deck = []) {
+    const w = D.config.wallet, p = D.config.power, on = combos(D, deck);
+    const times = type => on.filter(c => c.type === type).reduce((m, c) => m * c.v, 1);
+    const boost = c => !on.length ? c : { ...c, hp: Math.round(c.hp * times("hp")), atk: Math.round(c.atk * times("atk")), speed: c.speed * times("speed"), cooldown: c.cooldown * times("cooldown") };
+    const money = on.filter(c => c.type === "money").reduce((a, c) => a + c.v, 0);
+    return { ...D, characters: D.characters.map(c => boost(grown(D, u, c))),
+      config: { ...D.config, wallet: { ...w, start: w.start + money, max: w.max + p.max.add * u.power.max, regen: w.regen + p.regen.add * u.power.regen } } };
   }
   const levelCost = (D, lv) => D.config.growth.cost + D.config.growth.costPerLevel * (lv - 1);
   function levelUp(D, u, id) {
@@ -149,6 +153,6 @@ const Growth = (() => {
     }).map(c => c.id);
     return got;
   }
-  return { MATS, matOf, canPay, state, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, mult, grown, battleData, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
+  return { MATS, matOf, canPay, state, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, mult, grown, battleData, combos, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
 })();
 if (typeof module !== "undefined") module.exports = Growth;

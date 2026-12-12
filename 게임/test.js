@@ -4,7 +4,7 @@ const D = require("./data.js"), create = require("./battle.js");
 const ids = D.characters.map(c => c.id);
 const mk = (stage = "s1", skill = "shock", r = () => 0) => create(D, stage, ids.slice(0, 8), skill, 1, r);
 
-assert.strictEqual(D.characters.length, 50); assert.strictEqual(D.enemies.length, 37); assert.strictEqual(D.stages.length, 93);
+assert.strictEqual(D.characters.length, 50); assert.strictEqual(D.enemies.length, 37); assert.strictEqual(D.stages.length, 95);
 D.stages.forEach(s => s.waves.forEach(w => assert(D.enemies.some(e => e.id === w.enemy), w.enemy)));
 
 let B = mk();
@@ -206,14 +206,14 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "lais").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 10 && m.enemies.length === 37 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.version === 11 && m.enemies.length === 37 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
   assert(m.characters.filter(c => c.start).length === 1 && !m.characters.some(c => c.unlock) && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
   assert.deepStrictEqual(withDefaults(D, D).enemies.length, 37);
   // v2 게시본: 새 스테이지는 메인 끝에 붙고, 관리자가 고친 보상은 그대로
   const v2 = structuredClone(D); v2.version = 2; v2.stages = [...v2.stages.filter(s => +s.id.slice(1) < 6), { id: "e1", mode: "explore", name: "탐사. 진화의 동굴", reward: {}, waves: [] }]; v2.stages[0].reward.xp = 7;
   const n = withDefaults(D, v2);
-  assert(n.characters.length === 50 && n.enemies.length === 37 && n.stages.length === 93 && n.stages[0].reward.xp === 7 && !n.stages.some(s => s.id === "e1") && n.stages.at(-1).id === "m_crown3" && n.stages[5].id === "s8", "v2 게시본에 새 스테이지 추가");
+  assert(n.characters.length === 50 && n.enemies.length === 37 && n.stages.length === 95 && n.stages[0].reward.xp === 7 && !n.stages.some(s => s.id === "e1") && n.stages.at(-1).id === "m_crown3" && n.stages[5].id === "s6" && n.stages[7].id === "s8", "v2 게시본에 새 스테이지 추가");
 }
 // ---- 클리어 보상 캐릭터 (확률, 이미 있으면 안 줌) ----
 {
@@ -328,7 +328,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   const v5 = structuredClone(D); v5.version = 5; v5.characters = v5.characters.filter(c => !c.series); delete v5.config.series;
   v5.characters.find(c => c.id === "prof").cost = 300; v5.config.repeat = { decay: 0.08, min: 0.3 }; v5.stages.find(s => s.id === "s20").reward.xp = 99999; v5.stages.find(s => s.id === "s2").reward.xp = 77;
   const m = withDefaults(D, v5);
-  assert(m.version === 10 && m.characters.length === 50 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.1, "비용·반복");
+  assert(m.version === 11 && m.characters.length === 50 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.1, "비용·반복");
   assert.strictEqual(m.stages.find(s => s.id === "s20").reward.xp, D.stages.find(s => s.id === "s20").reward.xp);
   assert.strictEqual(m.stages.find(s => s.id === "s2").reward.xp, 77, "초반 스테이지는 관리자 값 유지");
 }
@@ -365,4 +365,20 @@ console.log("OK");
   assert(Q.list(u, "week", day(14))[0].have === 0 && Q.list(u, "month", day(14))[0].have === 3);
   assert.strictEqual(G.state(u).quest.att.n, 2, "저장 상태에 포함");
   console.log("출석·미션 OK");
+  // 업적·칭호
+  const v = G.state({});
+  assert(!Q.claimAch(v, "a1") && !Q.wear(v, "a1"), "조건 전에는 못 받음");
+  Q.add(v, { win: 1 });
+  assert(Q.claimAch(v, "a1") && v.gems === 320 && !Q.claimAch(v, "a1"));
+  assert(Q.wear(v, "a1") && Q.title(v) === "새내기" && Q.wear(v, "a1") && Q.title(v) === "");
+  assert(Q.claimAch(v, "a8", { ch1: 1 }), "계산해서 넘기는 기록");
+  // 조합
+  const D4 = require("./data.js"), ids = D4.config.combos.flatMap(c => c.chars);
+  assert(ids.every(id => D4.characters.some(c => c.id === id)), "조합에 없는 캐릭터");
+  const plain = G.battleData(D4, G.state({}), ["dudu"]), boosted = G.battleData(D4, G.state({}), ["dudu", "minchul", "tupac"]);
+  assert(boosted.characters.find(c => c.id === "dudu").hp === Math.round(plain.characters.find(c => c.id === "dudu").hp * 1.1), "조합 체력");
+  // 새로 끼운 스테이지: 이미 깬 뒤쪽은 계속 열림
+  const open = require("./account.js").isOpen, s8 = D4.stages.find(s => s.id === "s8");
+  assert(open(D4.stages, s8, { s5: 1, s8: 1 }) && !open(D4.stages, s8, { s5: 1 }));
+  console.log("업적·조합 OK");
 }
