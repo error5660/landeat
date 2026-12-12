@@ -88,7 +88,7 @@ function chapter2() {
   return CH2_STAGES.map(([name, bg, foes, desc], i) => {
     const n = i + 41, boss = i % 8 === 7, k = CH2_POWER[i], r = v => Math.round(v * 100) / 100;
     return {
-      id: "s" + n, bg, mode: "main", chapter: 2, name: `${n}. ${name}`, difficulty: i < 24 ? 4 : 5, desc,
+      id: "s" + n, bg, mode: "main", chapter: 2, name: `${n}. ${name}`, difficulty: 5, desc,
       baseHp: 32000 + i * 1500 + (boss ? 6000 : 0), limit: i < 16 ? 8 : 7, ...(i === 39 ? { final: true } : {}),
       reward: { gems: 4 + Math.floor(i / 10), xpMin: 2100 + i * 60, xp: 3000 + i * 90, playerXp: 560 + i * 8 },
       first: { gems: boss ? 50 : 25, xp: 500 + i * 20, playerXp: 200 + i * 5 },
@@ -101,7 +101,65 @@ function chapter2() {
     };
   });
 }
-// 요일 재료 스테이지: 재료 5종 × 난이도 3단계. 토·일은 전부 열림 (수치는 임시값)
+// 3~5장: 지역마다 [이름, 배경, 적 목록, 보스, 스테이지 이름 8개, 설명]. 8번째는 보스전, 장의 마지막은 보스 둘
+// CH_POWER 는 자동 전투로 맞춘 값: 3장 Lv52→66, 4장 Lv66→80, 5장 Lv80→96 덱이 겨우 깨는 세기
+const CH_REGIONS = [
+  // 3장: 잿빛 왕국
+  ["잿빛 마을", "img_ashtown", "rat mummy ghost boar witch medic", "pharaoh", "무너진 성문,재 내린 골목,불탄 시장,종이 멈춘 광장,검은 우물,잿빛 언덕길,마지막 봉화,재의 영주", "월식이 사라진 자리에 재가 내립니다. 되살아난 옛 병사들이 길을 막습니다."],
+  ["깊은 광산", "img_mine", "mole golem crab scorpion jammer gunner", "kraken", "갱도 입구,녹슨 선로,무너진 버팀목,수정 갱,지하 호수,끝없는 내리막,잠긴 화약고,심연의 주인", "땅속에서는 두더지와 전갈이 뒤를 파고듭니다. 바위 적이 앞을 버팁니다."],
+  ["마른 숲", "img_deadwood", "crow monkey shaman boar flagger jelly", "flytrap", "가지만 남은 길,까마귀 둥지,뿌리 늪,주술사의 터,뒤틀린 고목,잿빛 덩굴,숲의 비명,굶주린 뿌리", "마른 숲의 주술사가 짐승을 부립니다. 깃발병을 먼저 잡으세요."],
+  ["얼어붙은 국경", "img_blizzard", "snowman yeti shieldbearer sniper medic crow", "frost", "눈 덮인 초소,언 강,얼음 다리,설원 감시탑,눈사태 골짜기,서릿발 요새,북쪽 관문,돌아온 서리 거인", "국경의 병사들은 방패 뒤에 저격수를 숨겼습니다."],
+  ["잿빛 왕성", "img_manor", "shieldbearer witch flagger medic sniper mummy ghost", "pharaoh", "왕성 외곽,불 꺼진 정원,긴 회랑,무기고,기사의 방,종탑,알현실 앞,잿빛 왕", "3장의 마지막. 왕성의 정예가 모두 모였습니다."],
+  // 4장: 하늘섬
+  ["구름 바다", "img_skyisle", "crow ufo twin rabbit jelly gunner", "kraken", "구름 나루,떠 있는 바위,바람 다리,하늘 고래 길,흰 절벽,무지개 끝,폭풍의 눈,구름 삼키는 것", "하늘로 가는 길. 작고 빠른 적이 끝없이 날아듭니다."],
+  ["천공 신전", "img_skytemple", "golem shieldbearer shaman medic flagger sniper", "pharaoh", "신전 계단,부서진 기둥,기도의 방,해시계 마당,황금 회랑,봉인된 문,제단,신전의 태양", "신전 수호자들은 서로를 치료하고 강하게 만듭니다."],
+  ["번개 평원", "img_storm", "boar monkey jammer ufo scorpion yeti", "frost", "먹구름 들,벼락 맞은 나무,피뢰침 언덕,젖은 초원,돌개바람 길,천둥 협곡,번개 둥지,폭풍의 거인", "방해꾼의 전파와 돌진이 동시에 몰아칩니다."],
+  ["별똥별 분화구", "img_alien", "rabbit ufo mummy golem witch jelly", "eclipse", "첫 번째 운석,식지 않은 땅,별가루 길,월식의 조각,보랏빛 안개,중력의 골,검은 핵,조각난 월식", "떨어진 별에서 월식의 조각이 깨어났습니다."],
+  ["용의 둥지", "img_volcano", "boar gunner shieldbearer shaman yeti scorpion sniper", "flytrap", "불길 어귀,용암 다리,달궈진 바위,재의 둥지,끓는 호수,화산 심장,불의 관문,타오르는 뿌리", "4장의 마지막. 뜨거운 땅에서 가장 단단한 적을 상대합니다."],
+  // 5장: 끝의 땅
+  ["용암 왕국", "img_lavacastle", "mummy golem gunner flagger medic scorpion", "pharaoh", "검붉은 성벽,녹는 문,화염 시장,용광로,쇠사슬 다리,불의 근위대,왕좌의 불씨,불타는 태양왕", "세상의 끝. 지금까지의 모든 적이 더 강해져 돌아옵니다."],
+  ["얼음 궁전", "img_icepalace", "snowman yeti shieldbearer sniper jelly witch", "frost", "수정 문,거울 복도,얼음 정원,언 분수,서리 계단,침묵의 방,얼음 왕좌,영원한 서리", "느려지고 막히는 궁전. 오래 버티는 덱이 필요합니다."],
+  ["공허의 틈", "img_void", "ghost ufo twin jammer shaman mole", "eclipse", "금 간 하늘,뒤집힌 길,떠도는 잔해,소리 없는 들,그림자 다리,끝없는 낙하,틈의 눈,다시 뜬 월식", "뒤쪽도 안전하지 않습니다. 기습이 끊이지 않습니다."],
+  ["잊힌 바다", "img_reef", "crab jelly monkey medic flagger golem", "kraken", "가라앉은 항구,산호 무덤,난파선 길,해류의 문,검은 산호,심해 절벽,파도의 끝,바다의 옛 주인", "바다 밑 옛 땅. 적들이 서로를 살립니다."],
+  ["마지막 성", "img_void", "shieldbearer witch flagger medic sniper yeti mummy ufo", "eclipse", "마지막 언덕,첫 번째 관문,두 번째 관문,세 번째 관문,근위대의 방,끝의 회랑,왕좌 앞,땅의 끝", "모든 것의 끝. 땅을 전부 되찾으세요."],
+];
+const CH_POWER = [
+  17.5, 14.8, 16.7, 23.4, 12, 18, 14.6, 15.3,
+  35.9, 30.9, 23.1, 23.1, 26.6, 24.3, 20.7, 19,
+  15.2, 12.8, 12.5, 15.3, 12.8, 10.1, 10.1, 10.1,
+  20.9, 26.6, 39.4, 30.6, 15.9, 15.5, 17.2, 17.2,
+  30.9, 66, 31.8, 21.1, 17.6, 18.2, 19.7, 10.9,
+  40.2, 9, 9.1, 9.3, 19.9, 9.5, 9.2, 9.3,
+  26.4, 41.7, 45.4, 54.7, 24.3, 24.9, 25.9, 23.1,
+  16.2, 19.2, 28.7, 25.9, 15.2, 16.4, 14.9, 14.9,
+  10.5, 39.4, 15.9, 10.6, 10.6, 10.6, 10.6, 10.6,
+  52.7, 32.4, 21.9, 19.7, 24.3, 29.2, 19.2, 19,
+  38.7, 64.1, 46.7, 36.6, 31.2, 32.4, 29.2, 26.4,
+  29.5, 44.5, 19.7, 19.2, 14.8, 22.5, 12.7, 12.1,
+  51.7, 91.5, 58.4, 34.6, 35.9, 41.3, 36.3, 28.2,
+  22.9, 22.9, 26.6, 59.5, 23.1, 23.6, 23.6, 23.4,
+  45.4, 86.5, 44.1, 38, 35.9, 25.7, 30.6, 17.6,
+];
+function laterChapters() {
+  return CH_REGIONS.flatMap(([, bg, pool, boss, names, desc], reg) => names.split(",").map((name, j) => {
+    const i = reg * 8 + j, n = i + 81, ch = 3 + Math.floor(i / 40), isBossStage = j === 7, k = CH_POWER[i], r = v => Math.round(v * 100) / 100;
+    const list = pool.split(" "), foes = Array.from({ length: Math.min(list.length, 3 + Math.floor(j / 2)) }, (_, x) => list[(j + x) % list.length]);
+    // 장의 마지막은 다음 보스 하나가 더 나옴
+    const bosses = !isBossStage ? [] : i % 40 === 39 ? [boss, boss === "eclipse" ? "kraken" : "eclipse"] : [boss];
+    return {
+      id: "s" + n, bg, mode: "main", chapter: ch, name: `${n}. ${name}`, difficulty: 5, desc: isBossStage ? "보스전 · " + desc : desc,
+      baseHp: 90000 + i * 800 + (isBossStage ? 8000 : 0), limit: ch === 3 ? 8 : 7, ...(i % 40 === 39 ? { final: true } : {}),
+      reward: { gems: 7, xpMin: 4200 + i * 70, xp: 6000 + i * 100, playerXp: 880 + i * 8 },
+      first: { gems: isBossStage ? 50 : 25, xp: 1300 + i * 30, playerXp: 400 + i * 5 },
+      waves: [...foes, ...bosses].map((id, w) => {
+        const [count, every, at] = CH2_WAVE[id], one = every === 0;
+        // 보스는 체력을 졸개만큼, 공격력은 완만하게. 한 방에 쓰러지지 않게
+        return { enemy: id, at: one && w > foes.length ? at + 45 : at, count: one ? 1 : Math.round(count * (1 + j * .06)), every: one ? 1 : every, hpMult: r(k), atkMult: r(one ? .4 + k * .5 : k) };
+      }),
+    };
+  }));
+}
+// 요일 재료 스테이지: 재료 5종 × 난이도 7단계. 토·일은 전부 열림 (수치는 임시값)
 function matStages() {
   const KINDS = [
     // [재료, 이름, 평일 요일, 요일 글자, 배경, 졸개, 중간, 큰 적]
@@ -116,20 +174,36 @@ function matStages() {
     ["초급", 1, 20, 2, 1.5, 4000, 12, 120, 300],
     ["중급", 3, 40, 3, 3.5, 12000, 10, 150, 900],
     ["상급", 6, 60, 5, 15, 55000, 8, 180, 2000],
+    // 특급 위는 적 배수를 재료마다 MAT_POWER 로 정함 (자동 전투로 맞춘 값: Lv62·74·86·96)
+    ["특급", 10, 70, 5, 0, 80000, 8, 210, 3000],
+    ["극한", 15, 80, 5, 0, 110000, 8, 240, 4200],
+    ["지옥", 21, 90, 5, 0, 150000, 7, 270, 5600],
+    ["신화", 28, "90+10", 5, 0, 200000, 7, 300, 7200],
   ];
-  return KINDS.flatMap(([type, name, day, dayName, bg, small, mid, big]) => TIERS.map(([tier, count, lv, stars, k, baseHp, limit, time, xp], i) => ({
+  const MAT_POWER = [
+    [19.4, 26.4, 32.7, 38.7],
+    [21.9, 26.4, 32.1, 34.6],
+    [22.1, 26.6, 30.6, 34],
+    [17.5, 23.4, 27.6, 30.4],
+    [38.3, 51.2, 56.3, 66],
+  ];
+  return KINDS.flatMap(([type, name, day, dayName, bg, small, mid, big], m) => TIERS.map(([tier, count, lv, stars, base, baseHp, limit, time, xp], i) => {
+    const k = base || MAT_POWER[m][i - 3], j = Math.min(i, 2), high = Math.max(0, i - 2);
+    return {
     id: `m_${type}${i + 1}`, bg, mode: "explore", name: `${name} · ${tier}`, difficulty: stars, days: [day, 6, 0], baseHp, limit,
     reward: { xpMin: Math.round(xp * .7), xp, playerXp: Math.round(xp * .25), mats: { type, count } }, first: { gems: 10 * (i + 1) }, bonus: { hp: .5, time },
     desc: `${name} ${count}개 · 권장 Lv${lv} · ${dayName}·토·일에 열림. 기지 체력을 절반 이상 남기면 +1개, ${time}초 안에 깨면 +1개.`,
     waves: [
-      { enemy: small, at: 3, count: 20 + i * 10, every: 5 - i, hpMult: k, atkMult: k },
-      { enemy: mid, at: 15 - i * 4, count: 6 + i * 3, every: 12 - i * 2, hpMult: k, atkMult: k },
-      { enemy: big, at: 40 - i * 10, count: 2 + i * 2, every: 25 - i * 4, hpMult: k, atkMult: k },
+      { enemy: small, at: 3, count: 20 + j * 10 + high * 6, every: 5 - j, hpMult: k, atkMult: k },
+      { enemy: mid, at: 15 - j * 4, count: 6 + j * 3 + high * 2, every: 12 - j * 2, hpMult: k, atkMult: k },
+      { enemy: big, at: 40 - j * 10, count: 2 + j * 2 + high, every: 25 - j * 4, hpMult: k, atkMult: k },
+      ...(high ? [{ enemy: "medic", at: 30, count: high * 2, every: 18, hpMult: k, atkMult: k }] : []),
     ],
-  })));
+    };
+  }));
 }
 const GAME_DATA = {
-  version: 12,
+  version: 13,
   config: {
     field: 1000,
     speed: 1.3,   // 전투 진행 속도 배수
@@ -454,7 +528,7 @@ const GAME_DATA = {
       { enemy:  "slime",  at:  3,  count:  50,  every:  4,  hpMult:  3.15,  atkMult:  2.35 }, { enemy:  "boar",  at:  12,  count:  14,  every:  10,  hpMult:  2.2,  atkMult:  2.1 }, { enemy:  "shieldbearer",  at:  20,  count:  7,  every:  17,  hpMult:  1.5,  atkMult:  1.45 }, { enemy:  "medic",  at:  38,  count:  3,  every:  19,  hpMult:  2.1,  atkMult:  1.95 }, { enemy:  "sniper",  at:  50,  count:  5,  every:  18,  hpMult:  1.35,  atkMult:  1.3 }, { enemy:  "gunner",  at:  65,  count:  4,  every:  20,  hpMult:  1.75,  atkMult:  1.7 }, { enemy:  "ram",  at:  0,  count:  1,  every:  1,  hpMult:  1.45,  atkMult:  1.35,  baseBelow:  85 }] },
     { id: "s40", bg: "castle", mode: "main", name: "40. 왕의 최후", difficulty: 5, baseHp: 30000, limit: 7, final: true, reward: { gems:  4,  xpMin:  2082,  xp:  2975,  playerXp:  525 }, first: { gems:  30,  xp:  525,  playerXp:  210 }, desc: "보스전 · 1장 최종 보스전. 깃발병이 주변 적을 강화하고, 응급요원이 전방 적을 회복하며, 저격수가 후방 딜러를 노립니다. 이들을 상대하면서 각성한 대왕의 세 단계 전투를 버텨야 합니다.", waves: [
       { enemy:  "slime",  at:  3,  count:  50,  every:  4,  hpMult:  3.2,  atkMult:  2.4 }, { enemy:  "rat",  at:  10,  count:  25,  every:  5,  hpMult:  2.1,  atkMult:  2.0 }, { enemy:  "boar",  at:  18,  count:  12,  every:  11,  hpMult:  2.3,  atkMult:  2.2 }, { enemy:  "shieldbearer",  at:  30,  count:  6,  every:  18,  hpMult:  1.55,  atkMult:  1.5 }, { enemy:  "flagger",  at:  45,  count:  3,  every:  22,  hpMult:  1.4,  atkMult:  1.35 }, { enemy:  "medic",  at:  55,  count:  3,  every:  19,  hpMult:  2.2,  atkMult:  2.0 }, { enemy:  "sniper",  at:  65,  count:  4,  every:  18,  hpMult:  1.4,  atkMult:  1.35 }, { enemy:  "kingx",  at:  0,  count:  1,  every:  1,  baseBelow:  75 }] },
-    ...chapter2(),
+    ...chapter2(), ...laterChapters(),
     ...matStages(),
   ],
 };

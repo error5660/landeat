@@ -251,7 +251,8 @@ const Art = (() => {
     school: ["학교 운동장", .85, .85], beach: ["여름 해변", .85, .85], sunset: ["석양 해안", .85, .85], autumn: ["단풍 산길", .85, .85], sakura: ["벚꽃 강변", .85, .85],
     snow: ["설산", .85, .85], aurora: ["오로라 설원", .85, .85], blizzard: ["눈보라 고개", .85, .85], volcano: ["화산 지대", .85, .85], nightdesert: ["사막 달밤", .85, .85],
     sandstorm: ["모래 폭풍", .85, .85], jungle: ["반딧불 정글", .85, .85], bamboo: ["대나무 숲", .85, .85], grave: ["한밤의 묘지", .85, .85], festival: ["야시장 축제", .85, .85],
-    neon: ["네온 시티", .85, .85], rain: ["비 오는 골목", .85, .85], reef: ["바닷속 산호초", .85, .85], alien: ["외계 행성", .85, .85], windmill: ["풍차 언덕", .85, .85]
+    neon: ["네온 시티", .85, .85], rain: ["비 오는 골목", .85, .85], reef: ["바닷속 산호초", .85, .85], alien: ["외계 행성", .85, .85], windmill: ["풍차 언덕", .85, .85],
+    ashtown: ["잿빛 마을", .85, .85], mine: ["깊은 광산", .85, .85], deadwood: ["마른 숲", .85, .85], skyisle: ["구름 바다", .85, .85], skytemple: ["천공 신전", .85, .85], storm: ["번개 평원", .85, .85], lavacastle: ["용암 왕국", .85, .85], icepalace: ["얼음 궁전", .85, .85], void: ["공허의 틈", .85, .85]
   };
   for (const [k, [name, gy, zoom]] of Object.entries(PHOTO)) BACKGROUNDS["img_" + k] = { name, img: `bg/${k}.webp`, gy, zoom, tone: "#5a6a8a" };
   const pics = {};

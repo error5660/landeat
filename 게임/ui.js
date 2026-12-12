@@ -45,8 +45,8 @@ const portrait = def => assets[def.image]?.src ? Object.assign(new Image(), { sr
 // 화면 전환: home | stages | deck | gacha | grow
 const TITLES = { home: "땅따먹기", stages: "전투", deck: "편성", gacha: "모집", grow: "성장", codex: "도감" };
 let page = "home";
-const chapterOf = s => s.chapter === 2 ? "main2" : s.mode;
-const CHAPTERS = [["main", "메인 스토리 1장", "castle", "순서대로 땅을 넓혀라"], ["main2", "메인 스토리 2장", "img_moon", "달을 삼킨 자"], ["explore", "지역 탐사", "cave", "진화 재료를 찾아라"], ["special", "특별 작전", "house", "특별한 전장"]];
+const chapterOf = s => s.chapter ? "main" + s.chapter : s.mode;
+const CHAPTERS = [["main", "메인 스토리 1장", "castle", "순서대로 땅을 넓혀라"], ["main2", "메인 스토리 2장", "img_moon", "달을 삼킨 자"], ["main3", "메인 스토리 3장", "img_ashtown", "잿빛 왕국"], ["main4", "메인 스토리 4장", "img_skyisle", "하늘섬"], ["main5", "메인 스토리 5장", "img_lavacastle", "끝의 땅"], ["explore", "지역 탐사", "cave", "진화 재료를 찾아라"], ["special", "특별 작전", "house", "특별한 전장"]];
 let chapter = null, focus = null;
 function go(name) {
   if (name === "stages" && page !== "deck") chapter = null;
@@ -76,7 +76,7 @@ function menu() {
   $("#chapters").replaceChildren(...CHAPTERS.map(([mode, name, bg, text]) => {
     const list = D.stages.filter(s => chapterOf(s) === mode), locked = list.length && !list.some(open);
     const b = make("button", "chapter", make("b", "", name), make("small", "", text),
-      make("span", "", locked ? "🔒 1장을 모두 깨면 열려요" : list.length ? `${list.filter(s => user.clears[s.id]).length}/${list.length} 클리어` : "준비 중"));
+      make("span", "", locked ? `🔒 ${mode.slice(4) - 1}장을 모두 깨면 열려요` : list.length ? `${list.filter(s => user.clears[s.id]).length}/${list.length} 클리어` : "준비 중"));
     b.disabled = !list.length || locked;
     b.style.backgroundImage = `linear-gradient(#0b111c55, #0b111cdd), url(${Art.background(bg, 120, 150, 120).toDataURL()})`;
     b.onclick = () => { chapter = mode; const open_ = list.filter(open); pick.stage = (open_.find(s => !user.clears[s.id]) || open_.pop()).id; menu(); };
@@ -113,7 +113,7 @@ function menu() {
   $("#start").disabled = !pick.deck.length || !pick.stage;
 }
 // ---- 메인 로비: 헤더(레벨·재화), 배너(현재 스테이지), 소식 ----
-const NEWS = ["랭킹, 업적·칭호, 캐릭터 조합이 생겼어요", "전투 화면에서 2배속을 켤 수 있어요", "메인 스토리에 6·7스테이지가 추가됐어요"];
+const NEWS = ["메인 스토리 3~5장이 열렸어요", "지역 탐사에 특급·극한·지옥·신화가 생겼어요", "설정에서 쿠폰을 입력할 수 있어요"];
 // 숫자가 바뀌면 세어 올라가며 튐
 function tick(node, to) {
   const from = Number(node.dataset.v);

@@ -153,7 +153,7 @@ dialog ul { list-style: none; padding: 0; line-height: 1.8; margin-bottom: 10px;
 @media (max-height: 460px) { #hero-scene { height: 38dvh; margin-bottom: 10px; } #tiles { margin-bottom: 10px; } .info-card { min-height: 70px; } }
 #chapters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 @media (max-width: 600px) { #chapters { grid-template-columns: repeat(2, 1fr); } }
-.chapter { height: clamp(180px, 58dvh, 360px); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; background-size: cover; image-rendering: pixelated; text-shadow: 2px 2px 0 var(--ink); word-break: keep-all; }
+.chapter { height: clamp(130px, 37dvh, 270px); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; background-size: cover; image-rendering: pixelated; text-shadow: 2px 2px 0 var(--ink); word-break: keep-all; }
 .chapter b { font-size: clamp(17px, 3vw, 26px); }
 .chapter span { color: var(--gold); }
 .card { animation: enter .3s backwards; }
