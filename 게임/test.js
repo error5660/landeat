@@ -4,7 +4,7 @@ const D = require("./data.js"), create = require("./battle.js");
 const ids = D.characters.map(c => c.id);
 const mk = (stage = "s1", skill = "shock", r = () => 0) => create(D, stage, ids.slice(0, 8), skill, 1, r);
 
-assert.strictEqual(D.characters.length, 50); assert.strictEqual(D.enemies.length, 72); assert.strictEqual(D.stages.length, 235);
+assert.strictEqual(D.characters.length, 60); assert.strictEqual(D.enemies.length, 82); assert.strictEqual(D.stages.length, 245);
 D.stages.forEach(s => s.waves.forEach(w => assert(D.enemies.some(e => e.id === w.enemy), w.enemy)));
 
 let B = mk();
@@ -212,10 +212,10 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "lais").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 14 && m.enemies.length === 72 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.version === 15 && m.enemies.length === 82 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
   assert(m.characters.filter(c => c.start).length === 1 && !m.characters.some(c => c.unlock) && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
-  assert.deepStrictEqual(withDefaults(D, D).enemies.length, 72);
+  assert.deepStrictEqual(withDefaults(D, D).enemies.length, 82);
   const v11 = structuredClone(D); v11.version = 11; v11.characters.find(c => c.id === "ent7").name = "느곰마";
   assert.strictEqual(withDefaults(D, v11).characters.find(c => c.id === "ent7").name, "신태일", "옛 이름 바꾸기");
 const v13 = withDefaults(D, { ...structuredClone(D), version: 13, config: { ...D.config, player: { xpPerLevel: 100 } } });
@@ -223,7 +223,7 @@ assert.strictEqual(v13.config.player.xpPerLevel, 3000, "옛 게시본의 성장 
   // v2 게시본: 새 스테이지는 메인 끝에 붙고, 관리자가 고친 보상은 그대로
   const v2 = structuredClone(D); v2.version = 2; v2.stages = [...v2.stages.filter(s => +s.id.slice(1) < 6), { id: "e1", mode: "explore", name: "탐사. 진화의 동굴", reward: {}, waves: [] }]; v2.stages[0].reward.xp = 7;
   const n = withDefaults(D, v2);
-  assert(n.characters.length === 50 && n.enemies.length === 72 && n.stages.length === 235 && n.stages[0].reward.xp === 7 && !n.stages.some(s => s.id === "e1") && n.stages.at(-1).id === "m_crown7" && n.stages[5].id === "s6" && n.stages[7].id === "s8", "v2 게시본에 새 스테이지 추가");
+  assert(n.characters.length === 60 && n.enemies.length === 82 && n.stages.length === 245 && n.stages[0].reward.xp === 7 && !n.stages.some(s => s.id === "e1") && n.stages.at(-1).id === "m_crown7" && n.stages.some(s => s.id === "adv10") && n.stages[5].id === "s6" && n.stages[7].id === "s8", "v2 게시본에 새 스테이지 추가");
 }
 // ---- 클리어 보상 캐릭터 (확률, 이미 있으면 안 줌) ----
 {
@@ -338,7 +338,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   const v5 = structuredClone(D); v5.version = 5; v5.characters = v5.characters.filter(c => !c.series); delete v5.config.series;
   v5.characters.find(c => c.id === "prof").cost = 300; v5.config.repeat = { decay: 0.08, min: 0.3 }; v5.stages.find(s => s.id === "s20").reward.xp = 99999; v5.stages.find(s => s.id === "s2").reward.xp = 77;
   const m = withDefaults(D, v5);
-  assert(m.version === 14 && m.characters.length === 50 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.2, "비용·반복");
+  assert(m.version === 15 && m.characters.length === 60 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.2, "비용·반복");
   assert.strictEqual(m.stages.find(s => s.id === "s20").reward.xp, D.stages.find(s => s.id === "s20").reward.xp);
   assert.strictEqual(m.stages.find(s => s.id === "s2").reward.xp, 77, "초반 스테이지는 관리자 값 유지");
 }
@@ -348,14 +348,14 @@ assert.deepStrictEqual(validate(D), []);
 console.log("OK");
 { // 상시 모집 신규 5명: 3형태 메즈는 기존 효과에 추가
   const G = require("./growth.js"), D2 = require("./data.js");
-  const base = D2.characters.filter(c => !c.series && ["희귀", "영웅"].includes(c.grade)).map(c => c.id).sort();
+  const base = D2.characters.filter(c => !c.series && !c.dropStage && ["희귀", "영웅"].includes(c.grade)).map(c => c.id).sort();
   assert.deepStrictEqual(base, ["bam", "buzz", "choi", "daechul", "dj", "einstein", "kimjang", "lais", "locke", "nurse"].sort());
   const dj = D2.characters.find(c => c.id === "dj");
   const g = G.grown ? G.grown(D2, { chars: { dj: { lv: 60, plus: 0, form: 3, own: true } } }, dj) : null;
   if (g) assert.deepStrictEqual(g.mez.map(m => m.type).sort(), ["slow", "stop"]);
   const v6 = structuredClone(D2); v6.version = 6; v6.characters = v6.characters.filter(c => !["choi", "bam", "nurse", "daechul", "dj"].includes(c.id)).map(c => c.id === "locke" ? { ...c, hp: 500, desc: "관리자 글" } : c);
   const mv = require("./account.js").withDefaults(D2, v6), lk = mv.characters.find(c => c.id === "locke");
-  assert(mv.characters.length === 50 && lk.hp === 2000 && lk.desc === "관리자 글", "v6 게시본: 신규 추가·기존 6명 능력치만 갱신");
+  assert(mv.characters.length === 60 && lk.hp === 2000 && lk.desc === "관리자 글", "v6 게시본: 신규 추가·기존 6명 능력치만 갱신");
   const v7 = structuredClone(D2); v7.version = 7; v7.characters.find(c => c.id === "lais").grade = "일반";
   const m8 = require("./account.js").withDefaults(D2, v7);
   assert(m8.characters.find(c => c.id === "lais").grade === "희귀" && m8.characters.find(c => c.id === "buzz").grade === "영웅" && !m8.characters.some(c => c.id === "shin"), "v7 게시본: 라이스·버즈 상시 모집, 지운 신태일은 다시 안 생김");
@@ -409,4 +409,11 @@ console.log("OK");
   const ids = withDefaults(base, p).stages.map(s => s.id);
   assert(!["s_a", "s_b", "s_c", "s_e"].some(i => ids.includes(i)) && ids.includes("s_d") && ids.includes("s_f") && ids.length === base.stages.length + 2, "겹치는 스테이지 번호 제거");
   console.log("스테이지 중복 OK");
+}
+{ // 강림: 30% 보상, 뽑기에는 안 나옴
+  const a = D.stages.find(s => s.id === "adv1"), u = G.state({});
+  assert.deepStrictEqual(G.reward(D, u, a, 0, () => 0.31).chars, []);
+  assert.deepStrictEqual(G.reward(D, u, a, 1, () => 0.29).chars, ["ttubi"]);
+  assert(["영웅", "신화", "전설"].every(g => G.pool(D, g, "").every(c => !c.dropStage)), "뽑기 제외");
+  console.log("강림 OK");
 }

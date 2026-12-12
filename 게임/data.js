@@ -107,47 +107,78 @@ function chapter2() {
 // CH2_POWER·CH_POWER 는 자동 전투로 맞춘 값: 2장 Lv18→34, 3장 26→36, 4장 38→52, 5장 52→70 덱이 겨우 깨는 세기
 const CH_REGIONS = [
   // 3장: 잿빛 왕국
-  ["잿빛 마을", "img_ashtown", "cinderdog ashknight scarecrow digger lantern", "gatelord", "무너진 성문,재 내린 골목,불탄 시장,종이 멈춘 광장,검은 우물,잿빛 언덕길,마지막 봉화,재의 영주", "재거인이 성문을 막고 있습니다. 새로운 적들이 기다립니다."],
-  ["깊은 광산", "img_mine", "digger cinderdog ashknight drummer vulture", "wormking", "갱도 입구,녹슨 선로,무너진 버팀목,수정 갱,지하 호수,끝없는 내리막,잠긴 화약고,심연의 주인", "해골 광부가 땅속으로 파고듭니다. 뒤를 비우지 마세요."],
-  ["마른 숲", "img_deadwood", "scarecrow vulture lantern cinderdog drummer", "elderwood", "가지만 남은 길,까마귀 둥지,뿌리 늪,주술사의 터,뒤틀린 고목,잿빛 덩굴,숲의 비명,굶주린 뿌리", "도깨비불이 발을 묶습니다. 멈추기 전에 밀어붙이세요."],
-  ["얼어붙은 국경", "img_blizzard", "ashknight lantern vulture scarecrow digger", "whiteknight", "눈 덮인 초소,언 강,얼음 다리,설원 감시탑,눈사태 골짜기,서릿발 요새,북쪽 관문,돌아온 서리 거인", "잿빛 기사의 방패를 두드려 깨야 합니다."],
-  ["잿빛 왕성", "img_manor", "ashknight drummer scarecrow vulture cinderdog lantern", "ashlord", "왕성 외곽,불 꺼진 정원,긴 회랑,무기고,기사의 방,종탑,알현실 앞,잿빛 왕", "왕국을 태운 재의 군주가 기다립니다."],
+  ["잿빛 마을", "img_ashtown", "cinderdog slime ashknight scarecrow rat digger lantern", "gatelord", "무너진 성문,재 내린 골목,불탄 시장,종이 멈춘 광장,검은 우물,잿빛 언덕길,마지막 봉화,재의 영주", "재거인이 성문을 막고 있습니다. 새로운 적들이 기다립니다."],
+  ["깊은 광산", "img_mine", "digger golem cinderdog ashknight rat drummer vulture", "wormking", "갱도 입구,녹슨 선로,무너진 버팀목,수정 갱,지하 호수,끝없는 내리막,잠긴 화약고,심연의 주인", "해골 광부가 땅속으로 파고듭니다. 뒤를 비우지 마세요."],
+  ["마른 숲", "img_deadwood", "scarecrow crow vulture lantern frog cinderdog drummer", "elderwood", "가지만 남은 길,까마귀 둥지,뿌리 늪,주술사의 터,뒤틀린 고목,잿빛 덩굴,숲의 비명,굶주린 뿌리", "도깨비불이 발을 묶습니다. 멈추기 전에 밀어붙이세요."],
+  ["얼어붙은 국경", "img_blizzard", "ashknight boar lantern vulture ghost scarecrow digger", "whiteknight", "눈 덮인 초소,언 강,얼음 다리,설원 감시탑,눈사태 골짜기,서릿발 요새,북쪽 관문,돌아온 서리 거인", "잿빛 기사의 방패를 두드려 깨야 합니다."],
+  ["잿빛 왕성", "img_manor", "ashknight slime drummer scarecrow medic vulture cinderdog lantern", "ashlord", "왕성 외곽,불 꺼진 정원,긴 회랑,무기고,기사의 방,종탑,알현실 앞,잿빛 왕", "왕국을 태운 재의 군주가 기다립니다."],
   // 4장: 하늘섬
-  ["구름 바다", "img_skyisle", "harpy cloudling spark ballista priest", "skywhale", "구름 나루,떠 있는 바위,바람 다리,하늘 고래 길,흰 절벽,무지개 끝,폭풍의 눈,구름 삼키는 것", "하피가 빠르게 파고듭니다. 앞줄을 두텁게 하세요."],
-  ["천공 신전", "img_skytemple", "gryphon priest harpy ballista spark", "highpriest", "신전 계단,부서진 기둥,기도의 방,해시계 마당,황금 회랑,봉인된 문,제단,신전의 태양", "타락한 신관이 적을 되살립니다. 신관부터 노리세요."],
-  ["번개 평원", "img_storm", "spark cloudling harpy gryphon priest", "thunderbeast", "먹구름 들,벼락 맞은 나무,피뢰침 언덕,젖은 초원,돌개바람 길,천둥 협곡,번개 둥지,폭풍의 거인", "번개 도깨비가 능력을 봉인합니다."],
-  ["별똥별 분화구", "img_alien", "ballista gryphon cloudling spark harpy", "starcolossus", "첫 번째 운석,식지 않은 땅,별가루 길,월식의 조각,보랏빛 안개,중력의 골,검은 핵,조각난 월식", "머리 위로 바위와 별이 쏟아집니다."],
-  ["용의 둥지", "img_volcano", "gryphon priest harpy cloudling ballista spark", "skydragon", "불길 어귀,용암 다리,달궈진 바위,재의 둥지,끓는 호수,화산 심장,불의 관문,타오르는 뿌리", "하늘용의 둥지입니다. 힘을 아끼지 마세요."],
+  ["구름 바다", "img_skyisle", "harpy crow cloudling spark jelly ballista priest", "skywhale", "구름 나루,떠 있는 바위,바람 다리,하늘 고래 길,흰 절벽,무지개 끝,폭풍의 눈,구름 삼키는 것", "하피가 빠르게 파고듭니다. 앞줄을 두텁게 하세요."],
+  ["천공 신전", "img_skytemple", "gryphon golem priest harpy medic ballista spark", "highpriest", "신전 계단,부서진 기둥,기도의 방,해시계 마당,황금 회랑,봉인된 문,제단,신전의 태양", "타락한 신관이 적을 되살립니다. 신관부터 노리세요."],
+  ["번개 평원", "img_storm", "spark monkey cloudling harpy boar gryphon priest", "thunderbeast", "먹구름 들,벼락 맞은 나무,피뢰침 언덕,젖은 초원,돌개바람 길,천둥 협곡,번개 둥지,폭풍의 거인", "번개 도깨비가 능력을 봉인합니다."],
+  ["별똥별 분화구", "img_alien", "ballista rabbit gryphon cloudling mummy spark harpy", "starcolossus", "첫 번째 운석,식지 않은 땅,별가루 길,월식의 조각,보랏빛 안개,중력의 골,검은 핵,조각난 월식", "머리 위로 바위와 별이 쏟아집니다."],
+  ["용의 둥지", "img_volcano", "gryphon boar priest harpy slime cloudling ballista spark", "skydragon", "불길 어귀,용암 다리,달궈진 바위,재의 둥지,끓는 호수,화산 심장,불의 관문,타오르는 뿌리", "하늘용의 둥지입니다. 힘을 아끼지 마세요."],
   // 5장: 끝의 땅
-  ["용암 왕국", "img_lavacastle", "imp magmaman icearcher reaper wraith", "lavaking", "검붉은 성벽,녹는 문,화염 시장,용광로,쇠사슬 다리,불의 근위대,왕좌의 불씨,불타는 태양왕", "용암 임프와 골렘이 성벽을 지킵니다."],
-  ["얼음 궁전", "img_icepalace", "wraith icearcher imp voidmite reaper", "icequeen", "수정 문,거울 복도,얼음 정원,언 분수,서리 계단,침묵의 방,얼음 왕좌,영원한 서리", "서리 망령이 발을 얼립니다."],
-  ["공허의 틈", "img_void", "voidmite voidblob reaper wraith icearcher", "voideye", "금 간 하늘,뒤집힌 길,떠도는 잔해,소리 없는 들,그림자 다리,끝없는 낙하,틈의 눈,다시 뜬 월식", "쓰러뜨려도 갈라지는 공허의 적들입니다."],
-  ["잊힌 바다", "img_reef", "voidblob wraith magmaman imp voidmite", "leviathan", "가라앉은 항구,산호 무덤,난파선 길,해류의 문,검은 산호,심해 절벽,파도의 끝,바다의 옛 주인", "잊힌 바다 밑에서 해룡이 깨어납니다."],
-  ["마지막 성", "img_void", "voidblob reaper magmaman icearcher wraith imp", "voidemperor", "마지막 언덕,첫 번째 관문,두 번째 관문,세 번째 관문,근위대의 방,끝의 회랑,왕좌 앞,땅의 끝", "끝의 땅. 공허의 황제를 쓰러뜨리세요."],
+  ["용암 왕국", "img_lavacastle", "imp mummy magmaman icearcher golem reaper wraith", "lavaking", "검붉은 성벽,녹는 문,화염 시장,용광로,쇠사슬 다리,불의 근위대,왕좌의 불씨,불타는 태양왕", "용암 임프와 골렘이 성벽을 지킵니다."],
+  ["얼음 궁전", "img_icepalace", "wraith snowman icearcher imp yeti voidmite reaper", "icequeen", "수정 문,거울 복도,얼음 정원,언 분수,서리 계단,침묵의 방,얼음 왕좌,영원한 서리", "서리 망령이 발을 얼립니다."],
+  ["공허의 틈", "img_void", "voidmite ghost voidblob reaper twin wraith icearcher", "voideye", "금 간 하늘,뒤집힌 길,떠도는 잔해,소리 없는 들,그림자 다리,끝없는 낙하,틈의 눈,다시 뜬 월식", "쓰러뜨려도 갈라지는 공허의 적들입니다."],
+  ["잊힌 바다", "img_reef", "voidblob crab wraith magmaman jelly imp voidmite", "leviathan", "가라앉은 항구,산호 무덤,난파선 길,해류의 문,검은 산호,심해 절벽,파도의 끝,바다의 옛 주인", "잊힌 바다 밑에서 해룡이 깨어납니다."],
+  ["마지막 성", "img_void", "voidblob slime reaper magmaman ghost icearcher wraith imp", "voidemperor", "마지막 언덕,첫 번째 관문,두 번째 관문,세 번째 관문,근위대의 방,끝의 회랑,왕좌 앞,땅의 끝", "끝의 땅. 공허의 황제를 쓰러뜨리세요."],
 ];
 const CH_POWER = [
-  3.99, 7.26, 3.76, 4.12, 3.7, 3.64, 3.82, 3.56,
-  4.68, 5.1, 7.62, 4.39, 4.37, 4.37, 4.51, 3.88,
-  6.49, 4.63, 4.81, 4.66, 3.95, 3.95, 3.82, 3.84,
-  6.7, 7.03, 5.96, 5.96, 4.44, 4.21, 4.51, 4.3,
-  9.1, 8.71, 4.78, 5.3, 5.13, 4.54, 3.98, 3.94,
-  5.65, 11.09, 7.58, 8.17, 6.63, 7.66, 7.23, 7.83,
-  10.97, 16.21, 8.48, 9.14, 8.35, 8.53, 8.53, 8.26,
-  8.85, 9.34, 8.71, 9.14, 7.38, 7.54, 7.54, 7.42,
-  14.41, 10.85, 10.74, 11.82, 8.9, 8.13, 8.48, 8.48,
-  13.3, 13.37, 10.62, 10.68, 10.91, 8.26, 8.44, 8.44,
-  8.3, 18.53, 7.58, 7.7, 8.85, 8.85, 9, 9,
-  9.14, 7.42, 7.07, 16.04, 7.19, 7.19, 7.19, 7.3,
-  16.74, 18.04, 18.14, 19.04, 16.65, 16.74, 16.74, 15.29,
-  21.65, 12.81, 9.54, 9.05, 9.1, 9.1, 9.19, 9.19,
-  28.14, 28.23, 13.16, 13.16, 13.23, 14.64, 13.37, 13.3,
+  3.43, 6.6, 6.78, 6.96, 3.09, 3.25, 3.12, 3.02,
+  4.68, 5.1, 4.14, 7.23, 7.62, 4.39, 3.51, 3.64,
+  6.78, 7.46, 4.66, 4.73, 3.95, 4.16, 3.9, 3.51,
+  10.97, 7.07, 5.65, 5.9, 6.02, 5.86, 5.56, 4.16,
+  17.47, 10.23, 7.87, 5.18, 5.27, 4.44, 4.39, 6.22,
+  7, 10.12, 8.48, 9.14, 6.7, 8.85, 5.18, 5.65,
+  11.7, 15.2, 15.12, 11.21, 9.7, 9, 7.62, 10.01,
+  8.76, 7.3, 8.35, 10.34, 8.62, 9.05, 6.85, 6.81,
+  5.96, 5.96, 8.95, 8, 5.35, 5.33, 5.65, 5.38,
+  13.96, 15.37, 12.74, 14.11, 9.86, 10.23, 9.96, 9.65,
+  7.7, 18.43, 17.66, 13.16, 8.53, 8.53, 8.67, 9.14,
+  19.45, 9.29, 7.54, 7.54, 12.54, 13.09, 9, 7.03,
+  13.81, 24.74, 19.45, 23.58, 17.76, 14.49, 17.57, 14.57,
+  21.53, 18.63, 12.41, 9.49, 9.19, 9.1, 10.74, 10.16,
+  31.48, 30.92, 31.65, 18.2, 13.09, 10.12, 10.91, 10.01,
 ];
+// 강림: 지역 탐사의 보스전. 깨면 30% 확률로 전용 캐릭터. ADV_POWER 는 자동 전투로 맞춘 적 배수
+const ADV = [
+  ["폭식의 두꺼비왕", "toadking", "slime", "frog", "두꺼비 장군 뚜비", 25],
+  ["성난 장독대 거인", "jarlord", "rat", "twin", "장독대 할머니", 30],
+  ["폭주 경운기", "tractor", "boar", "rat", "경운기 이장님", 35],
+  ["한밤의 도깨비대왕", "goblinlord", "ghost", "monkey", "방망이 깨비", 40],
+  ["폭풍 까치여왕", "magpiequeen", "crow", "jelly", "까치 우체부", 45],
+  ["천년 이무기", "imugi", "jelly", "frog", "아기 이무기 용용", 52],
+  ["검은 산군", "blacktiger", "boar", "monkey", "산군 잡는 포수", 60],
+  ["저승 뱃사공", "ferryman", "ghost", "mummy", "저승차사 김차사", 68],
+  ["타락한 해태", "darkhaetae", "golem", "slime", "아기 해태", 76],
+  ["천호 구미호", "gumiho", "ghost", "rabbit", "꼬마 구미호 미호", 85],
+];
+const ADV_POWER = [
+  9.26, 11.96, 7.29, 8.4, 13.67, 6.82, 17.87, 24.89, 30.75, 24.54,
+];
+function adventStages() {
+  const bgs = ["img_deadwood", "img_ashtown", "img_mine", "img_manor", "img_storm", "img_reef", "img_blizzard", "img_void", "img_skytemple", "img_lavacastle"];
+  return ADV.map(([name, boss, a, b, reward, lv], i) => {
+    const k = ADV_POWER[i], r = v => Math.round(v * 100) / 100, xp = 2000 + i * 700;
+    return {
+      id: "adv" + (i + 1), bg: bgs[i], mode: "explore", advent: boss, name: `강림 · ${name}`, difficulty: 5, baseHp: 20000 + i * 9000, limit: 10,
+      desc: `권장 Lv${lv}. ${name}을(를) 쓰러뜨리고 성을 부수면 30% 확률로 「${reward}」이(가) 동료가 됩니다.`,
+      reward: { xpMin: Math.round(xp * .7), xp, playerXp: 300 + i * 60 }, first: { gems: 100 },
+      waves: [
+        { enemy: a, at: 3, count: 20, every: 5, hpMult: r(k), atkMult: r(k) },
+        { enemy: b, at: 20, count: 8, every: 11, hpMult: r(k), atkMult: r(k) },
+        { enemy: boss, at: 30, count: 1, every: 1, hpMult: r(k), atkMult: r(.4 + k * .5) },
+      ],
+    };
+  });
+}
 function laterChapters() {
   return CH_REGIONS.flatMap(([, bg, pool, boss, names, desc], reg) => names.split(",").map((name, j) => {
     const i = reg * 8 + j, n = i + 81, ch = 3 + Math.floor(i / 40), isBossStage = j === 7, k = CH_POWER[i], r = v => Math.round(v * 100) / 100;
     const list = pool.split(" "), foes = Array.from({ length: Math.min(list.length, 3 + Math.floor(j / 2)) }, (_, x) => list[(j + x) % list.length]);
-    // 장의 마지막은 다음 보스 하나가 더 나옴
-    const bosses = !isBossStage ? [] : i % 40 === 39 ? [boss, CH_REGIONS[reg - 1][3]] : [boss];
+    const bosses = isBossStage ? [boss] : [];
     return {
       id: "s" + n, bg, mode: "main", chapter: ch, name: `${n}. ${name}`, difficulty: 5, desc: isBossStage ? "보스전 · " + desc : desc,
       baseHp: 90000 + i * 800 + (isBossStage ? 8000 : 0), limit: ch === 3 ? 8 : 7, ...(i % 40 === 39 ? { final: true } : {}),
@@ -205,7 +236,7 @@ function matStages() {
   }));
 }
 const GAME_DATA = {
-  version: 14,
+  version: 15,
   config: {
     field: 1000,
     speed: 1.3,   // 전투 진행 속도 배수
@@ -363,6 +394,27 @@ const GAME_DATA = {
     { id: "space7", series: "space", sprite: "space7", name: "모종", grade: "리텍", role: "원거리 범위 특수", color: "#3949ab", size: 1.2, cost: 1650, cooldown: 42, hp: 3600, atk: 390, range: 290, interval: 4.2, speed: 21, attack: "far", band: [90, 290], mez: [MZ.stop(0.15, 1.2)],
       desc: "차원 이동 장치로 공간을 왜곡하는, 탐험대 최종 장비의 사용자. 후방 범위 공격과 순간 집중 화력을 갖췄다.",
       active: { name: "차원 붕괴", cooldown: 36, mult: 2.4, radius: 130, at: 300, hits: 2, gap: 0.8 }, forms: { 3: { mez: [MZ.slow(0.2, 0.3, 3)] } } },
+    // ---- 강림 보상 (30%) ----
+    { id: "ttubi", sprite: "ttubi", name: "두꺼비 장군 뚜비", grade: "영웅", role: "방어형", color: "#558b2f", cost: 800, cooldown: 22, hp: 5200, atk: 130, range: 60, interval: 2.4, speed: 24, attack: "area", splash: 60, dropStage: "adv1", dropChance: 0.3, mez: [MZ.slow(0.4, 0.4, 3)],
+      desc: "튼튼한 배로 버티며 적을 느리게 만든다." },
+    { id: "jangdok", sprite: "jangdok", name: "장독대 할머니", grade: "영웅", role: "회복 지원", color: "#8d5a3c", cost: 900, cooldown: 30, hp: 2600, atk: 90, range: 150, interval: 3.0, speed: 24, attack: "single", heal: { every: 7, radius: 170, count: 4, exact: true, rate: 0.06 }, dropStage: "adv2", dropChance: 0.3, mez: [],
+      desc: "구수한 장맛으로 주변 동료를 회복시킨다." },
+    { id: "ijang", sprite: "ijang", name: "경운기 이장님", grade: "영웅", role: "돌격형", color: "#c62828", cost: 850, cooldown: 24, hp: 3400, atk: 220, range: 55, interval: 2.0, speed: 55, attack: "area", splash: 55, dropStage: "adv3", dropChance: 0.3, mez: [MZ.push(0.5, 50)],
+      desc: "경운기를 몰고 돌진해 적을 밀어낸다." },
+    { id: "kkaebi", sprite: "kkaebi", name: "방망이 깨비", grade: "신화", role: "범위 메즈", color: "#00838f", cost: 1000, cooldown: 28, hp: 3200, atk: 260, range: 90, interval: 2.6, speed: 30, attack: "area", splash: 80, dropStage: "adv4", dropChance: 0.3, mez: [MZ.stop(0.3, 1.5)],
+      desc: "금 나와라 뚝딱! 맞은 적을 멈춰 세운다." },
+    { id: "kkachi", sprite: "kkachi", name: "까치 우체부", grade: "신화", role: "원거리형", color: "#283593", cost: 950, cooldown: 27, hp: 2200, atk: 300, range: 240, interval: 2.8, speed: 40, attack: "single", dropStage: "adv5", dropChance: 0.3, mez: [MZ.weaken(0.3, 0.3, 3)],
+      desc: "멀리서 편지를 던져 공격력을 깎는다." },
+    { id: "yongyong", sprite: "yongyong", name: "아기 이무기 용용", grade: "신화", role: "범위 메즈", color: "#26a69a", cost: 1100, cooldown: 32, hp: 2900, atk: 280, range: 180, interval: 3.2, speed: 24, attack: "area", splash: 90, dropStage: "adv6", dropChance: 0.3, mez: [MZ.slow(0.6, 0.5, 3)],
+      desc: "물벼락으로 여러 적을 느리게 만든다." },
+    { id: "posu", sprite: "posu", name: "산군 잡는 포수", grade: "전설", role: "원거리 단일", color: "#6d4c41", cost: 1300, cooldown: 36, hp: 2600, atk: 900, range: 250, interval: 4.5, speed: 20, attack: "single", dropStage: "adv7", dropChance: 0.3, mez: [],
+      desc: "한 발이 묵직해 보스 잡기에 좋다." },
+    { id: "chasa", sprite: "chasa", name: "저승차사 김차사", grade: "전설", role: "특수형", color: "#311b92", cost: 1250, cooldown: 34, hp: 3400, atk: 320, range: 170, interval: 2.6, speed: 30, attack: "area", splash: 60, dropStage: "adv8", dropChance: 0.3, mez: [MZ.disable(0.4, 4), MZ.weaken(0.4, 0.35, 4)],
+      desc: "명부를 읽어 적의 능력과 힘을 봉인한다." },
+    { id: "haechi", sprite: "haechi", name: "아기 해태", grade: "전설", role: "방어형", color: "#f9a825", cost: 1150, cooldown: 34, hp: 8000, atk: 200, range: 60, interval: 2.8, speed: 18, attack: "area", splash: 70, shield: { hp: 2500, absorb: 0.6 }, dropStage: "adv9", dropChance: 0.3, mez: [MZ.push(0.25, 40)],
+      desc: "갑주를 두른 든든한 수호수." },
+    { id: "miho", sprite: "miho", name: "꼬마 구미호 미호", grade: "전설", role: "범위 메즈", color: "#ec407a", cost: 1500, cooldown: 40, hp: 3200, atk: 380, range: 260, interval: 3.5, speed: 26, attack: "far", band: [80, 260], dropStage: "adv10", dropChance: 0.3, mez: [MZ.stop(0.25, 1.2), MZ.slow(0.5, 0.5, 3)],
+      desc: "아홉 꼬리로 넓은 구간을 홀린다." },
     // ---- 2장 클리어 보상 (일반) ----
     { id: "haenyeo", sprite: "haenyeo", name: "해녀 순덕", grade: "일반", role: "방어형", color: "#37474f", cost: 450, cooldown: 11, hp: 3000, atk: 85, range: 55, interval: 2.2, speed: 30, attack: "area", splash: 50, dropStage: "s48", dropChance: 0.5, dropPity: 3, mez: [], forms: { 3: { mez: [MZ.push(0.25, 40)] } },
       desc: "40년 물질로 다져진 체력. 앞에 서서 오래 버티며 태왁을 휘둘러 주변을 한꺼번에 때린다." },
@@ -449,6 +501,27 @@ const GAME_DATA = {
     { id: "eclipse", sprite: "eclipse", size: 2.4, name: "월식", color: "#4527a0", hp: 48000, atk: 300, range: 150, interval: 4.2, speed: 8, bounty: 3000, attack: "area", splash: 150, mez: [MZ.disable(0.3, 3)], immune: ["push", "stop", "disable"], boss: true,
       phases: [{ below: 0.7, atk: 360, interval: 3.6 }, { below: 0.4, smash: { every: 3, mult: 1.5, radius: 180, push: 90, delay: 1.1 } }, { below: 0.15, atk: 460, interval: 2.8 }],
       desc: "달을 삼킨 자. 1장의 대왕을 뒤에서 조종한 진짜 주인.", ability: "세 번 변한다. 70%에서 공격이 빨라지고, 40%부터 3번째마다 대지를 내려치며, 15%에서 폭주한다.", look: "검은 달 몸체에 보랏빛 불꽃 고리, 하나뿐인 금빛 눈." },
+    // ---- 강림 보스 ----
+    { id: "toadking", sprite: "toadking", size: 2.3, name: "폭식의 두꺼비왕", color: "#6d9b3a", hp: 30000, atk: 180, range: 90, interval: 3.5, speed: 12, bounty: 2000, attack: "area", splash: 110, boss: true, mez: [MZ.slow(0.5, 0.45, 4)], immune: ["push", "stop"],
+      desc: "무엇이든 삼켜 버리는 늪의 왕.", ability: "넓은 범위 공격으로 느리게 만든다.", look: "왕관을 쓴 거대한 두꺼비." },
+    { id: "jarlord", sprite: "jarlord", size: 2.3, name: "성난 장독대 거인", color: "#8a5a3c", hp: 34000, atk: 200, range: 80, interval: 4.0, speed: 9, bounty: 2000, attack: "area", splash: 120, shield: { hp: 8000, absorb: 0.6 }, boss: true, mez: [], immune: ["push", "stop"],
+      desc: "백 년 묵은 장독이 깨어났다.", ability: "두꺼운 장독 껍질이 피해를 막는다.", look: "장독 몸통에 화난 눈." },
+    { id: "tractor", sprite: "tractor", size: 2.1, name: "폭주 경운기", color: "#d64533", hp: 32000, atk: 190, range: 70, interval: 2.2, speed: 30, bounty: 2000, attack: "area", splash: 90, boss: true, mez: [MZ.push(0.5, 70)], immune: ["push", "stop"],
+      desc: "주인 없이 내달리는 경운기.", ability: "빠르게 달려와 밀쳐 낸다.", look: "붉은 차체와 커다란 바퀴." },
+    { id: "goblinlord", sprite: "goblinlord", size: 2.3, name: "한밤의 도깨비대왕", color: "#3d7a8a", hp: 38000, atk: 230, range: 100, interval: 3.2, speed: 15, bounty: 2000, attack: "area", splash: 120, smash: { every: 3, mult: 1.6, radius: 160, push: 80, delay: 1.1 }, boss: true, mez: [MZ.stop(0.25, 1.5)], immune: ["push", "stop"],
+      desc: "씨름을 좋아하는 도깨비의 우두머리.", ability: "방망이를 내려치고 발을 묶는다.", look: "뿔 하나와 가시 방망이." },
+    { id: "magpiequeen", sprite: "magpiequeen", size: 2.2, name: "폭풍 까치여왕", color: "#3a4a7a", hp: 30000, atk: 220, range: 220, interval: 3.6, speed: 16, bounty: 2000, attack: "far", band: [0, 220], boss: true, mez: [MZ.weaken(0.5, 0.35, 4)], immune: ["push", "stop"],
+      desc: "폭풍을 몰고 다니는 까치의 여왕.", ability: "앞의 아군을 모두 쪼며 공격력을 깎는다.", look: "검푸른 큰 날개와 금관." },
+    { id: "imugi", sprite: "imugi", size: 2.5, name: "천년 이무기", color: "#2f8a6a", hp: 42000, atk: 250, range: 150, interval: 3.8, speed: 11, bounty: 2000, attack: "area", splash: 140, phases: [{ below: 0.5, atk: 320, interval: 3.0 }], boss: true, mez: [MZ.slow(0.5, 0.5, 4)], immune: ["push", "stop"],
+      desc: "용이 되지 못해 화가 난 뱀.", ability: "체력이 절반이 되면 사나워진다.", look: "비늘 덮인 긴 몸." },
+    { id: "blacktiger", sprite: "blacktiger", size: 2.3, name: "검은 산군", color: "#4a4a55", hp: 45000, atk: 300, range: 80, interval: 2.6, speed: 28, bounty: 2000, attack: "area", splash: 90, phases: [{ below: 0.4, atk: 380, interval: 2.0 }], boss: true, mez: [MZ.push(0.35, 60)], immune: ["push", "stop"],
+      desc: "산을 지배하는 검은 호랑이.", ability: "빠르고 강하며 다칠수록 난폭해진다.", look: "검은 털과 금빛 눈." },
+    { id: "ferryman", sprite: "ferryman", size: 2.3, name: "저승 뱃사공", color: "#5a4a78", hp: 40000, atk: 260, range: 250, interval: 4.5, speed: 9, bounty: 2000, attack: "far", band: [60, 250], boss: true, mez: [MZ.disable(0.5, 4)], immune: ["push", "stop"],
+      desc: "강 건너로 데려가려는 뱃사공.", ability: "먼 거리를 휩쓸고 능력을 봉인한다.", look: "삿갓과 긴 노." },
+    { id: "darkhaetae", sprite: "darkhaetae", size: 2.5, name: "타락한 해태", color: "#b8862b", hp: 55000, atk: 280, range: 100, interval: 3.8, speed: 10, bounty: 2000, attack: "area", splash: 130, shield: { hp: 12000, absorb: 0.6 }, smash: { every: 4, mult: 1.6, radius: 170, push: 90, delay: 1.1 }, boss: true, mez: [], immune: ["push", "stop"],
+      desc: "정의를 잊어버린 수호수.", ability: "갑주가 단단하고 땅을 내려친다.", look: "갈기와 뿔이 난 황금 짐승." },
+    { id: "gumiho", sprite: "gumiho", size: 2.5, name: "천호 구미호", color: "#e8e0f0", hp: 60000, atk: 320, range: 200, interval: 3.4, speed: 14, bounty: 2000, attack: "far", band: [0, 200], phases: [{ below: 0.6, atk: 380, interval: 3.0 }, { below: 0.25, atk: 460, interval: 2.5 }], boss: true, mez: [MZ.stop(0.2, 1.5), MZ.weaken(0.4, 0.35, 4)], immune: ["push", "stop"],
+      desc: "천 년을 산 아홉 꼬리 여우.", ability: "홀려서 멈춰 세우며 점점 강해진다.", look: "하얀 털과 아홉 꼬리." },
     // ---- 3~5장 ----
     { id: "cinderdog", sprite: "cinderdog", size: 1, name: "잿불 사냥개", color: "#8d4a3a", hp: 420, atk: 55, range: 35, interval: 1.0, speed: 70, bounty: 45, attack: "single", mez: [], immune: [],
       desc: "재 속에서 불씨를 물고 뛰쳐나오는 사냥개.", ability: "아주 빠르고 자주 문다.", look: "검붉은 몸, 등에 이글거리는 불씨." },
@@ -602,7 +675,7 @@ const GAME_DATA = {
       { enemy:  "slime",  at:  3,  count:  50,  every:  4,  hpMult:  3.15,  atkMult:  2.35 }, { enemy:  "boar",  at:  12,  count:  14,  every:  10,  hpMult:  2.2,  atkMult:  2.1 }, { enemy:  "shieldbearer",  at:  20,  count:  7,  every:  17,  hpMult:  1.5,  atkMult:  1.45 }, { enemy:  "medic",  at:  38,  count:  3,  every:  19,  hpMult:  2.1,  atkMult:  1.95 }, { enemy:  "sniper",  at:  50,  count:  5,  every:  18,  hpMult:  1.35,  atkMult:  1.3 }, { enemy:  "gunner",  at:  65,  count:  4,  every:  20,  hpMult:  1.75,  atkMult:  1.7 }, { enemy:  "ram",  at:  0,  count:  1,  every:  1,  hpMult:  1.45,  atkMult:  1.35,  baseBelow:  85 }] },
     { id: "s40", bg: "castle", mode: "main", name: "40. 왕의 최후", difficulty: 5, baseHp: 30000, limit: 7, final: true, reward: { gems:  4,  xpMin:  2082,  xp:  2975,  playerXp:  525 }, first: { gems:  30,  xp:  525,  playerXp:  210 }, desc: "보스전 · 1장 최종 보스전. 깃발병이 주변 적을 강화하고, 응급요원이 전방 적을 회복하며, 저격수가 후방 딜러를 노립니다. 이들을 상대하면서 각성한 대왕의 세 단계 전투를 버텨야 합니다.", waves: [
       { enemy:  "slime",  at:  3,  count:  50,  every:  4,  hpMult:  3.2,  atkMult:  2.4 }, { enemy:  "rat",  at:  10,  count:  25,  every:  5,  hpMult:  2.1,  atkMult:  2.0 }, { enemy:  "boar",  at:  18,  count:  12,  every:  11,  hpMult:  2.3,  atkMult:  2.2 }, { enemy:  "shieldbearer",  at:  30,  count:  6,  every:  18,  hpMult:  1.55,  atkMult:  1.5 }, { enemy:  "flagger",  at:  45,  count:  3,  every:  22,  hpMult:  1.4,  atkMult:  1.35 }, { enemy:  "medic",  at:  55,  count:  3,  every:  19,  hpMult:  2.2,  atkMult:  2.0 }, { enemy:  "sniper",  at:  65,  count:  4,  every:  18,  hpMult:  1.4,  atkMult:  1.35 }, { enemy:  "kingx",  at:  0,  count:  1,  every:  1,  baseBelow:  75 }] },
-    ...chapter2(), ...laterChapters(),
+    ...chapter2(), ...laterChapters(), ...adventStages(),
     ...matStages(),
   ],
 };

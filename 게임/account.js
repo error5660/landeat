@@ -116,6 +116,8 @@ function withDefaults(base, data) {
   if ((data.version || 1) < 12) data = JSON.parse(JSON.stringify(data).replaceAll("느곰마", "신태일"));
   const from = data.version || 1;
   if (from < base.version) data = migrate(base, data);
+  // 15 미만: 3~5장 적 편성 교체
+  if (from >= 14 && from < 15) data = { ...data, stages: data.stages.map(s => { const b = /^s(\d+)$/.test(s.id) && +s.id.slice(1) > 80 && base.stages.find(x => x.id === s.id); return b ? { ...s, waves: structuredClone(b.waves) } : s; }) };
   // 14 미만: 성장 속도·레벨 제한을 새 규칙으로, 2~5장과 지역 탐사의 적 세기도 새 값으로
   if (from < 14) {
     const c = base.config;

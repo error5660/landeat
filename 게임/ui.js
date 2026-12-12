@@ -46,7 +46,7 @@ const portrait = def => assets[def.image]?.src ? Object.assign(new Image(), { sr
 const TITLES = { home: "땅따먹기", stages: "전투", deck: "편성", gacha: "모집", grow: "성장", codex: "도감" };
 let page = "home";
 const chapterOf = s => s.chapter ? "main" + s.chapter : s.mode;
-const CHAPTERS = [["main", "메인 스토리 1장", "castle", "순서대로 땅을 넓혀라"], ["main2", "메인 스토리 2장", "img_moon", "달을 삼킨 자"], ["main3", "메인 스토리 3장", "img_ashtown", "잿빛 왕국"], ["main4", "메인 스토리 4장", "img_skyisle", "하늘섬"], ["main5", "메인 스토리 5장", "img_lavacastle", "끝의 땅"], ["explore", "지역 탐사", "cave", "진화 재료를 찾아라"], ["special", "특별 작전", "house", "특별한 전장"]];
+const CHAPTERS = [["main", "메인 스토리 1장", "castle", "순서대로 땅을 넓혀라"], ["main2", "메인 스토리 2장", "img_moon", "달을 삼킨 자"], ["main3", "메인 스토리 3장", "img_ashtown", "잿빛 왕국"], ["main4", "메인 스토리 4장", "img_skyisle", "하늘섬"], ["main5", "메인 스토리 5장", "img_lavacastle", "끝의 땅"], ["explore", "지역 탐사", "cave", "진화 재료와 강림 보스"], ["special", "특별 작전", "house", "특별한 전장"]];
 let chapter = null, focus = null;
 function go(name) {
   if (name === "stages" && page !== "deck") chapter = null;
@@ -84,8 +84,8 @@ function menu() {
   }));
   const shown = D.stages.filter(s => chapterOf(s) === chapter);
   if (chapter && !shown.some(s => s.id === pick.stage && open(s))) pick.stage = shown.find(open)?.id;
-  if (chapter === "explore") shown.sort((a, b) => open(b) - open(a));   // 오늘 열린 곳을 앞에
-  fill("#stages", shown, s => [make("span", "thumb", ...(s.reward.mats ? [Art.img(Art.mat(s.reward.mats.type), "px mat")] : [])), make("b", "", (!open(s) ? "🔒 " : user.clears[s.id] ? "✔ " : "") + s.name),
+  if (chapter === "explore") shown.sort((a, b) => open(b) - open(a) || !!b.advent - !!a.advent);   // 오늘 열린 곳, 강림 순
+  fill("#stages", shown, s => [make("span", "thumb", ...(s.reward.mats ? [Art.img(Art.mat(s.reward.mats.type), "px mat")] : s.advent ? [Art.img(Art.sprite(s.advent, D.enemies.find(e => e.id === s.advent).color), "px mat")] : [])), make("b", "", (!open(s) ? "🔒 " : user.clears[s.id] ? "✔ " : "") + s.name),
     make("small", "", s.difficulty ? "★".repeat(Math.max(0, Math.min(5, s.difficulty))) : "")], s => pick.stage === s.id, s => pick.stage = s.id);
   [...$("#stages").children].forEach((b, i) => {
     b.disabled = !open(shown[i]);
@@ -113,7 +113,7 @@ function menu() {
   $("#start").disabled = !pick.deck.length || !pick.stage;
 }
 // ---- 메인 로비: 헤더(레벨·재화), 배너(현재 스테이지), 소식 ----
-const NEWS = ["3~5장에 새 적과 보스 35종이 나타났어요", "캐릭터 레벨 상한이 스토리 진행에 따라 열려요", "원거리 캐릭터의 공격력과 사거리를 조정했어요"];
+const NEWS = ["지역 탐사에 강림 보스 10종이 나타났어요", "3~5장에 새 적과 보스 35종이 나타났어요", "캐릭터 레벨 상한이 스토리 진행에 따라 열려요", "원거리 캐릭터의 공격력과 사거리를 조정했어요"];
 // 숫자가 바뀌면 세어 올라가며 튐
 function tick(node, to) {
   const from = Number(node.dataset.v);
@@ -671,7 +671,9 @@ function loop(now) {
         user.clears[id] = prior + 1;
         const r = Growth.reward(D, user, B.stage, prior, Math.random, { hp: B.ally.hp / B.ally.max, time: B.time }), [progress, delta] = snapshot();
         const fresh = D.characters.filter(c => Growth.owned(user, c) && !before.includes(c)).map(c => c.name);
-        got = `${fresh.length ? " 새 캐릭터: " + fresh.join(", ") + " ·" : ""}${r.gems ? " 보석 +" + r.gems + " ·" : ""} 경험치 +${r.xp}${Object.entries(r.mats).map(([k, v]) => ` · ${Growth.MATS[k]} +${v}`).join("")}${r.bonus ? ` (실력 보너스 +${r.bonus})` : ""}`;
+        // 확률 보상이 있는 스테이지는 못 얻었어도 알려 줌
+        const missed = D.characters.filter(c => c.dropStage === id && !Growth.owned(user, c)).map(c => `${c.name} 획득 실패 (${Math.round(c.dropChance * 100)}%)`);
+        got = `${fresh.length ? " 새 캐릭터 획득: " + fresh.join(", ") + " ·" : ""}${missed.length ? " " + missed.join(", ") + " ·" : ""}${r.gems ? " 보석 +" + r.gems + " ·" : ""} 경험치 +${r.xp}${Object.entries(r.mats).map(([k, v]) => ` · ${Growth.MATS[k]} +${v}`).join("")}${r.bonus ? ` (실력 보너스 +${r.bonus})` : ""}`;
         if (account) save(() => account.recordClear(id, progress, delta));
         publishRank();
       }

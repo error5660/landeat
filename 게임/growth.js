@@ -30,7 +30,7 @@ const Growth = (() => {
   const HIGH = ["신화", "전설", "리텍"];
   const seriesOn = (s, now = Date.now()) => !s.off && (!s.start || Date.parse(s.start) <= now) && (!s.end || now < Date.parse(s.end));
   const activeSeries = (D, now) => (D.config.series || []).filter(s => seriesOn(s, now));
-  const pool = (D, grade, series) => D.characters.filter(c => c.grade === grade && (!HIGH.includes(grade) || (c.series || "") === series));
+  const pool = (D, grade, series) => D.characters.filter(c => c.grade === grade && !c.dropStage && (!HIGH.includes(grade) || (c.series || "") === series));
   // n회 뽑기. 재화가 모자라거나 끝난 시리즈면 null. 같은 등급 안에서는 weight(기본 1) 비율로 뽑힘
   function pull(D, u, n, rand = Math.random, series = "", now = Date.now()) {
     const g = D.config.gacha;
