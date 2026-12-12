@@ -206,10 +206,12 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "lais").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 11 && m.enemies.length === 37 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.version === 12 && m.enemies.length === 37 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
   assert(m.characters.filter(c => c.start).length === 1 && !m.characters.some(c => c.unlock) && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
   assert.deepStrictEqual(withDefaults(D, D).enemies.length, 37);
+  const v11 = structuredClone(D); v11.version = 11; v11.characters.find(c => c.id === "ent7").name = "느곰마";
+  assert.strictEqual(withDefaults(D, v11).characters.find(c => c.id === "ent7").name, "신태일", "옛 이름 바꾸기");
   // v2 게시본: 새 스테이지는 메인 끝에 붙고, 관리자가 고친 보상은 그대로
   const v2 = structuredClone(D); v2.version = 2; v2.stages = [...v2.stages.filter(s => +s.id.slice(1) < 6), { id: "e1", mode: "explore", name: "탐사. 진화의 동굴", reward: {}, waves: [] }]; v2.stages[0].reward.xp = 7;
   const n = withDefaults(D, v2);
@@ -328,7 +330,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   const v5 = structuredClone(D); v5.version = 5; v5.characters = v5.characters.filter(c => !c.series); delete v5.config.series;
   v5.characters.find(c => c.id === "prof").cost = 300; v5.config.repeat = { decay: 0.08, min: 0.3 }; v5.stages.find(s => s.id === "s20").reward.xp = 99999; v5.stages.find(s => s.id === "s2").reward.xp = 77;
   const m = withDefaults(D, v5);
-  assert(m.version === 11 && m.characters.length === 50 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.1, "비용·반복");
+  assert(m.version === 12 && m.characters.length === 50 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.1, "비용·반복");
   assert.strictEqual(m.stages.find(s => s.id === "s20").reward.xp, D.stages.find(s => s.id === "s20").reward.xp);
   assert.strictEqual(m.stages.find(s => s.id === "s2").reward.xp, 77, "초반 스테이지는 관리자 값 유지");
 }
@@ -381,4 +383,13 @@ console.log("OK");
   const open = require("./account.js").isOpen, s8 = D4.stages.find(s => s.id === "s8");
   assert(open(D4.stages, s8, { s5: 1, s8: 1 }) && !open(D4.stages, s8, { s5: 1 }));
   console.log("업적·조합 OK");
+}
+
+{
+  const Growth = require("./growth.js");
+  const u = Growth.state({});
+  assert.strictEqual(Growth.redeem(u, "아무거나"), "없는 쿠폰이에요");
+  Growth.redeem(u, "박주형베타테스트"); Growth.redeem(u, "박주형베타테스트");
+  assert(u.gems === 2300 && Growth.state(u).coupons.length === 1, "쿠폰은 한 번만");
+  console.log("쿠폰 OK");
 }

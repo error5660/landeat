@@ -129,7 +129,7 @@ function matStages() {
   })));
 }
 const GAME_DATA = {
-  version: 11,
+  version: 12,
   config: {
     field: 1000,
     speed: 1.3,   // 전투 진행 속도 배수
@@ -154,7 +154,7 @@ const GAME_DATA = {
     // 모집 시리즈: start/end 는 "2026-12-20T00:00" 형식 (비우면 제한 없음), off:true 면 끔. art=배너에 크게 보일 대표 캐릭터 id, image=직접 그린 배너 그림(assets id)
     series: [
       { id: "univ",  name: "우당탕탕 대학교 점령기", tag: "교정이 뒤집어졌다! 학생회·교수·체육부 총출동", theme: "campus", color: "#c62828", color2: "#ffca28", start: "", end: "", art: ["univ7", "univ1", "univ5", "univ4"] },
-      { id: "ent",   name: "느곰마엔터테인먼트",     tag: "오늘 밤 무대의 주인공은 누구?", theme: "stage", color: "#7b1fa2", color2: "#ff4081", start: "", end: "", art: ["ent7", "ent5", "ent1", "ent3"] },
+      { id: "ent",   name: "신태일엔터테인먼트",     tag: "오늘 밤 무대의 주인공은 누구?", theme: "stage", color: "#7b1fa2", color2: "#ff4081", start: "", end: "", art: ["ent7", "ent5", "ent1", "ent3"] },
       { id: "pol",   name: "비리경찰팀",             tag: "우리만의 규칙으로 전장을 통제한다", theme: "city", color: "#1a237e", color2: "#ff1744", start: "", end: "", art: ["pol7", "pol5", "pol1", "pol3"] },
       { id: "space", name: "모종지구탐험대",         tag: "미지의 행성에서 온 신호를 따라서", theme: "space", color: "#006064", color2: "#7c4dff", start: "", end: "", art: ["space7", "space6", "space1", "space2"] },
     ],
@@ -232,7 +232,7 @@ const GAME_DATA = {
     { id: "univ7", series: "univ", sprite: "univ7", name: "최고의 교수 양화순", grade: "리텍", role: "원거리 범위 특수", color: "#6a1b9a", size: 1.3, cost: 1500, cooldown: 40, hp: 3800, atk: 480, range: 340, interval: 4.2, speed: 17.5, attack: "far", band: [120, 340], mez: [MZ.stop(0.15, 1)],
       desc: "학교 전체에 방송을 송출하는 거대한 이동형 방송 장치. 후방 광역 공격과 특수 메즈를 함께 한다.",
       active: { name: "긴급 방송", cooldown: 32, mult: 2.5, radius: 130, at: 260 }, forms: { 3: { mez: [MZ.disable(0.2, 2)] } } },
-    // --- 느곰마엔터테인먼트 ---
+    // --- 신태일엔터테인먼트 ---
     { id: "ent1", series: "ent", sprite: "ent1", name: "로봉순", grade: "신화", role: "원거리 범위", color: "#d81b60", cost: 900, cooldown: 25, hp: 2300, atk: 300, range: 260, interval: 3.0, speed: 29.75, attack: "far", band: [100, 260], mez: [MZ.slow(0.25, 0.3, 2.5)],
       desc: "클럽을 다니며 잘 노는 여자처럼 생긴 공연자. 앞의 적에 막히지 않고 지정 거리의 적을 한꺼번에 공격한다.", forms: { 3: { mez: [MZ.weaken(0.2, 0.2, 2)] } } },
     { id: "ent2", series: "ent", sprite: "ent2", name: "승냥이", grade: "신화", role: "아군 지원", color: "#1e88e5", cost: 850, cooldown: 24, hp: 2600, atk: 180, range: 65, interval: 2.2, speed: 38.5, attack: "single", mez: [],
@@ -249,7 +249,7 @@ const GAME_DATA = {
     { id: "ent6", series: "ent", sprite: "ent6", name: "김윤태", grade: "전설", role: "원거리 메즈", color: "#212121", cost: 1250, cooldown: 32, hp: 2600, atk: 380, range: 310, interval: 4.0, speed: 19.25, attack: "far", band: [120, 310], mez: [MZ.disable(0.3, 2)],
       desc: "뿔테안경을 쓰면 돈에 미친 방송인으로 자아가 바뀐다. 적의 특수 능력을 봉쇄하는 후방 메즈형.", forms: { 3: { mez: [MZ.stop(0.15, 1)] } } },
     { id: "ent7", series: "ent", sprite: "ent7", name: "신태일", grade: "리텍", role: "원거리 범위", color: "#fafafa", size: 1.5, cost: 1650, cooldown: 42, hp: 3900, atk: 700, range: 360, interval: 4.8, speed: 15.75, attack: "far", band: [100, 360], mez: [MZ.slow(0.25, 0.3, 3)],
-      desc: "느곰마 엔터테인먼트의 수장. 가장 정신 나간 짓을 많이 한다. 작은 키, 준수한 외모, 후줄근한 난닝구 한 장.",
+      desc: "신태일 엔터테인먼트의 수장. 가장 정신 나간 짓을 많이 한다. 작은 키, 준수한 외모, 후줄근한 난닝구 한 장.",
       active: { name: "앙코르 공연", cooldown: 35, mult: 2.2, radius: 150, at: 280 }, forms: { 3: { mez: [MZ.weaken(0.2, 0.25, 3)] } } },
     // --- 비리경찰팀 ---
     { id: "pol1", series: "pol", sprite: "pol1", name: "바리케이트봇", grade: "신화", role: "방어형", color: "#455a64", size: 1.5, cost: 1050, cooldown: 30, hp: 6500, atk: 220, range: 65, interval: 3.8, speed: 14.7, attack: "single", mez: [],

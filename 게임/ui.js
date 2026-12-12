@@ -239,7 +239,16 @@ function questMenu() {
 }
 for (const [id, tab] of [["#open-att", "att"], ["#open-mission", "day"]]) $(id).onclick = () => { questTab = tab; menu(); $("#quest-dialog").showModal(); };
 $("#story-go").onclick = () => { pick.stage = nextStory().stage.id; start(); };
-$("#settings").onclick = () => $("#settings-dialog").showModal();
+$("#settings").onclick = () => { $("#coupon-msg").textContent = ""; $("#settings-dialog").showModal(); };
+$("#coupon").onsubmit = e => {
+  e.preventDefault();
+  grow(() => {
+    const before = user.gems;
+    $("#coupon-msg").textContent = Growth.redeem(user, $("#coupon-code").value.trim());
+    return user.gems !== before;
+  });
+  $("#coupon-code").value = "";
+};
 function saveDeck() {
   const deck = [...pick.deck], skill = pick.skill;
   if (account) save(() => account.saveSettings(deck, skill));

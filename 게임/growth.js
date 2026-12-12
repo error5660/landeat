@@ -11,8 +11,17 @@ const Growth = (() => {
   const canPay = (u, need) => Object.entries(need).every(([k, n]) => u.mats[k] >= n);
   // 저장 문서에 없는 값은 기본값 (4단계 이전 계정 포함)
   const state = u => ({ xp: u.xp || 0, gems: u.gems ?? 300, mats: mats(u.mats), playerXp: u.playerXp || 0,
-    quest: structuredClone(u.quest || {}),
+    quest: structuredClone(u.quest || {}), coupons: [...(u.coupons || [])],
     chars: structuredClone(u.chars || {}), power: { max: 0, regen: 0, ...u.power } });
+  // 쿠폰은 계정당 한 번. shortcut: 코드가 브라우저에 공개됨, 아무나 받으면 안 되는 보상이면 서버 확인이 필요
+  const COUPONS = { "박주형베타테스트": 2000 };
+  function redeem(u, code) {
+    const gems = Object.hasOwn(COUPONS, code) ? COUPONS[code] : 0;
+    if (!gems) return "없는 쿠폰이에요";
+    if (u.coupons.includes(code)) return "이미 사용한 쿠폰이에요";
+    u.coupons.push(code); u.gems += gems;
+    return `보석 ${gems}개를 받았어요`;
+  }
   const char = (u, id) => ({ lv: 1, plus: 0, form: 1, dup: 0, ...u.chars[id] });
   const playerLevel = (D, u) => 1 + Math.floor(u.playerXp / D.config.player.xpPerLevel);
   // 보유: 시작 캐릭터, 클리어 보상(기록에서 계산), 가차
@@ -153,6 +162,6 @@ const Growth = (() => {
     }).map(c => c.id);
     return got;
   }
-  return { MATS, matOf, canPay, state, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, mult, grown, battleData, combos, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
+  return { MATS, matOf, canPay, state, redeem, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, mult, grown, battleData, combos, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
 })();
 if (typeof module !== "undefined") module.exports = Growth;
