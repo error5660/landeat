@@ -257,7 +257,7 @@ if (typeof document !== "undefined") {
     levels: "단계 수", maxPerLevel: "단계당 최대치", regenPerLevel: "단계당 충전", upCost: "강화 비용", upCostPerLevel: "단계당 비용 증가", growth: "성장", maxLevel: "최대 레벨",
     maxPlus: "최대 +레벨", plusRate: "+1당 증가율", cost: "비용", costPerLevel: "레벨당 비용 증가", segments: "성장 구간", upTo: "이 레벨까지", rate: "레벨당 증가율",
     evolution: "진화", forms: "형태", lv: "필요 레벨", mats: "필요 재료", crown: "전설·리텍 추가 왕관석", hpMult: "체력 배수", atkMult: "공격 배수", gacha: "가차", rates: "등급별 확률(%)", exchange: "중복 교환 경험치",
-    player: "플레이어", xpPerLevel: "레벨당 필요 경험치", xpPerCharLevel: "캐릭터 레벨업당 경험치", caps: "레벨 제한표 (1번=플레이어 레벨, 2번=캐릭터 제한)", power: "영구 파워업", add: "단계당 증가", repeat: "반복 보상", decay: "클리어 1회당 경험치 감소율 (0.08=8%)", min: "최소 배수 (0.3=30%)" };
+    player: "플레이어", xpPerLevel: "레벨당 필요 경험치", xpPerCharLevel: "캐릭터 레벨업당 경험치", stageCaps: "레벨 제한표 (1번=깬 스테이지 번호, 2번=캐릭터 제한)", xpRate: "경험치 배율", power: "영구 파워업", add: "단계당 증가", repeat: "반복 보상", decay: "클리어 1회당 경험치 감소율 (0.08=8%)", min: "최소 배수 (0.3=30%)" };
   // 숫자 설정은 구조를 따라 입력칸을 만듦
   function tree(obj, title) {
     const g = group(title);

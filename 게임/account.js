@@ -114,7 +114,17 @@ function dropTwins(base, stages) {
 function withDefaults(base, data) {
   // 12 미만: 게시본·초안에 남은 옛 모집 이름을 새 이름으로
   if ((data.version || 1) < 12) data = JSON.parse(JSON.stringify(data).replaceAll("느곰마", "신태일"));
-  if ((data.version || 1) < base.version) data = migrate(base, data);
+  const from = data.version || 1;
+  if (from < base.version) data = migrate(base, data);
+  // 14 미만: 성장 속도·레벨 제한을 새 규칙으로, 2~5장과 지역 탐사의 적 세기도 새 값으로
+  if (from < 14) {
+    const c = base.config;
+    data = { ...data,
+      // 원거리(사거리 150 이상) 너프를 옛 게시본에도 적용
+      characters: data.characters.map(x => { const b = base.characters.find(y => y.id === x.id); return b && x.range >= 150 ? { ...x, atk: b.atk, range: b.range, ...(b.band ? { band: [...b.band] } : {}) } : x; }),
+      config: { ...data.config, player: c.player, repeat: c.repeat, xpRate: c.xpRate, gacha: { ...c.gacha, ...data.config?.gacha, exchange: c.gacha.exchange } },
+      stages: data.stages.map(s => { const b = (/^s(\d+)$/.test(s.id) && +s.id.slice(1) > 40 || s.id.startsWith("m_")) && base.stages.find(x => x.id === s.id); return b ? { ...s, waves: structuredClone(b.waves), desc: b.desc } : s; }) };
+  }
   // 그림 키가 생기기 전에 게시한 데이터는 같은 id 의 기본 그림을 사용
   const art = (key, list) => list.map(x => ({ [key]: base.characters.concat(base.enemies, base.stages).find(y => y.id === x.id)?.[key], ...x }));
   const out = { ...base, ...data, config: { ...base.config, ...data.config } };

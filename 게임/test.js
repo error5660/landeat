@@ -4,7 +4,7 @@ const D = require("./data.js"), create = require("./battle.js");
 const ids = D.characters.map(c => c.id);
 const mk = (stage = "s1", skill = "shock", r = () => 0) => create(D, stage, ids.slice(0, 8), skill, 1, r);
 
-assert.strictEqual(D.characters.length, 50); assert.strictEqual(D.enemies.length, 37); assert.strictEqual(D.stages.length, 235);
+assert.strictEqual(D.characters.length, 50); assert.strictEqual(D.enemies.length, 72); assert.strictEqual(D.stages.length, 235);
 D.stages.forEach(s => s.waves.forEach(w => assert(D.enemies.some(e => e.id === w.enemy), w.enemy)));
 
 let B = mk();
@@ -30,7 +30,7 @@ B = mk(); B.ally.hp = 0; B.step(0.05); assert.strictEqual(B.result, "lose");
 
 B = mk();                                              // far: 구간 안 전부
 const prof = B.addUnit(D.characters[0], "ally"); prof.x = 600;
-const [a, b, c] = [550, 450, 350].map(x => Object.assign(B.addUnit(D.enemies[0], "enemy"), { x }));
+const [a, b, c] = [550, 450, 370].map(x => Object.assign(B.addUnit(D.enemies[0], "enemy"), { x }));
 B.attack(prof);
 assert(a.hp === a.max && b.hp < b.max && c.hp < c.max);
 
@@ -61,7 +61,13 @@ const u = G.state({}), dudu = D.characters[1];
 assert(!G.levelUp(D, u, "dudu"), "재화 부족");
 u.xp = 1e6; while (G.levelUp(D, u, "dudu"));
 assert.strictEqual(G.char(u, "dudu").lv, G.levelCap(D, u));
-u.playerXp = 1e5; assert.strictEqual(G.levelCap(D, u), 90);
+assert.strictEqual(G.levelCap(D, u), 20, "처음 상한");
+for (const [n, cap] of [[19, 20], [20, 30], [40, 35], [80, 45], [120, 60], [160, 75], [200, 90]]) assert.strictEqual(G.levelCap(D, { clears: { ["s" + n]: 1, s_abc: 1 } }), cap, "상한 s" + n);
+assert.strictEqual(G.playerLevel(D, { playerXp: 1e9 }), 100, "플레이어 최대 레벨");
+{ const o = G.state({ chars: { dudu: { lv: 90, form: 3 }, lais: { lv: 12 } } }); o.clears = { s80: 1 }; const before = o.xp;
+  assert(G.clampLevels(D, o) && o.chars.dudu.lv === 45 && o.chars.lais.lv === 12 && o.chars.dudu.form === 3, "상한 넘은 레벨 내리기");
+  assert.strictEqual(o.xp - before, [...Array(45)].reduce((s, _, i) => s + G.levelCost(D, 45 + i), 0), "쓴 경험치 돌려줌"); assert(!G.clampLevels(D, o)); }
+u.clears = { s200: 1 };
 while (G.char(u, "dudu").lv < 60) assert(G.levelUp(D, u, "dudu"));
 assert(G.evolve(D, u, "dudu") && !G.evolve(D, u, "dudu"), "3형태는 재료 필요");
 u.mats.leaf = 12; assert(G.evolve(D, u, "dudu") && u.mats.leaf === 0);
@@ -77,9 +83,9 @@ assert.deepStrictEqual(G.nextForm(D, { ...G.state({}), chars: { prof: { form: 2 
 assert.strictEqual(G.reward(D, u, { reward: { gems: 1 }, first: { gems: 5 } }, 0).gems, 6);
 // 보상: 경험치는 최소~최대 사이 무작위, 보석은 첫 클리어에만, 반복할수록 줄어듦(최소 30%)
 const s1 = D.stages[0], rw = (prior, r) => G.reward(D, G.state({}), s1, prior, () => r);
-assert.deepStrictEqual([rw(0, 0).xp, rw(0, 0.9999).xp, rw(0, 0).gems, rw(1, 0).gems], [100, 200, 10, 0]);
-assert.deepStrictEqual([rw(1, 0.9999).xp, rw(99, 0.9999).xp], [180, 50]);
-assert(rw(5, 0.9999).xp < rw(1, 0.9999).xp && rw(5, 0).playerXp < 100);
+assert.deepStrictEqual([rw(0, 0).xp, rw(0, 0.9999).xp, rw(0, 0).gems, rw(1, 0).gems], [30, 60, 10, 0]);
+assert.deepStrictEqual([rw(1, 0.9999).xp, rw(99, 0.9999).xp], [48, 6]);
+assert(rw(5, 0.9999).xp < rw(1, 0.9999).xp && rw(5, 0).playerXp < s1.reward.playerXp);
 const held = create({ ...D, stages: [{ id: "h", baseHp: 100, limit: 5, waves: [{ enemy: "rat", at: 0, count: 1, every: 1, baseBelow: 50 }] }] }, "h", ids, "zap");
 held.step(0.05); assert.strictEqual(held.units.length, 0);
 held.enemy.hp = 40; held.step(0.05); assert.strictEqual(held.units.length, 1);
@@ -98,7 +104,7 @@ assert.strictEqual(G.pull(D, v, 10), null);
 v.gems = 200;
 const [p1, p2] = G.pull(D, v, 2, () => 0);
 assert(!p1.dup && p2.dup && p1.def.grade === "희귀" && v.gems === 0 && G.char(v, p1.def.id).dup === 1);
-assert(G.exchange(D, v, p1.def.id) && v.xp === 200 && !G.exchange(D, v, p1.def.id));
+assert(G.exchange(D, v, p1.def.id) && v.xp === 60 && !G.exchange(D, v, p1.def.id));
 v.gems = 100; assert.strictEqual(G.pull(D, v, 1, () => 0.9999)[0].def.grade, "리텍");
 // 처음 가진 2명 + 성장 없이 1스테이지를 깰 수 있는지
 const first = create(G.battleData(D, G.state({})), "s1", ["dudu"], "zap");
@@ -206,16 +212,18 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "lais").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 13 && m.enemies.length === 37 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.version === 14 && m.enemies.length === 72 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
   assert(m.characters.filter(c => c.start).length === 1 && !m.characters.some(c => c.unlock) && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
-  assert.deepStrictEqual(withDefaults(D, D).enemies.length, 37);
+  assert.deepStrictEqual(withDefaults(D, D).enemies.length, 72);
   const v11 = structuredClone(D); v11.version = 11; v11.characters.find(c => c.id === "ent7").name = "느곰마";
   assert.strictEqual(withDefaults(D, v11).characters.find(c => c.id === "ent7").name, "신태일", "옛 이름 바꾸기");
+const v13 = withDefaults(D, { ...structuredClone(D), version: 13, config: { ...D.config, player: { xpPerLevel: 100 } } });
+assert.strictEqual(v13.config.player.xpPerLevel, 3000, "옛 게시본의 성장 규칙 교체");
   // v2 게시본: 새 스테이지는 메인 끝에 붙고, 관리자가 고친 보상은 그대로
   const v2 = structuredClone(D); v2.version = 2; v2.stages = [...v2.stages.filter(s => +s.id.slice(1) < 6), { id: "e1", mode: "explore", name: "탐사. 진화의 동굴", reward: {}, waves: [] }]; v2.stages[0].reward.xp = 7;
   const n = withDefaults(D, v2);
-  assert(n.characters.length === 50 && n.enemies.length === 37 && n.stages.length === 235 && n.stages[0].reward.xp === 7 && !n.stages.some(s => s.id === "e1") && n.stages.at(-1).id === "m_crown7" && n.stages[5].id === "s6" && n.stages[7].id === "s8", "v2 게시본에 새 스테이지 추가");
+  assert(n.characters.length === 50 && n.enemies.length === 72 && n.stages.length === 235 && n.stages[0].reward.xp === 7 && !n.stages.some(s => s.id === "e1") && n.stages.at(-1).id === "m_crown7" && n.stages[5].id === "s6" && n.stages[7].id === "s8", "v2 게시본에 새 스테이지 추가");
 }
 // ---- 클리어 보상 캐릭터 (확률, 이미 있으면 안 줌) ----
 {
@@ -293,21 +301,21 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   { // 원거리 단일(최소 사거리): 너무 가까운 적은 못 때림
     const b = arena(), a = ally(b, "space2", 900), near = b.addUnit(E("slime"), "enemy", 1, 1, 800);
     assert.strictEqual(b.attack(a), false, "거리 100 은 구간 밖");
-    near.x = 600; assert.strictEqual(b.attack(a), true, "거리 300");
+    near.x = 650; assert.strictEqual(b.attack(a), true, "거리 250");
   }
   { // 액티브: 겨냥 지점·반경
     const b = create(D, "s5", ["univ7"], "zap", 1, () => 0.99); b.enemy.hp = b.enemy.max = 1e9; b.queue = []; b.held = [];
     const a = ally(b, "univ7", 900), e = [640, 770, 800].map(x => { const f = b.addUnit(E("golem"), "enemy", 1, 1, x); f.hp = f.max = 1e5; return f; });
     assert(b.useActive(0));
-    assert.deepStrictEqual(e.map(f => 1e5 - f.hp), [1200, 1200, 0], "앞 260 지점 중심 반경 130, 공격력 2.5배");
+    assert.deepStrictEqual(e.map(f => 1e5 - f.hp), [900, 900, 0], "앞 260 지점 중심 반경 130, 공격력 2.5배");
     assert(!b.useActive(0), "재사용 대기");
   }
   { // 두 번 타격
     const b = create(D, "s5", ["space7"], "zap", 1, () => 0.99); b.enemy.hp = b.enemy.max = 1e9; b.queue = []; b.held = [];
     ally(b, "space7", 900).cd = 999; const f = b.addUnit(E("golem"), "enemy", 1, 1, 600); f.hp = f.max = 1e5;   // cd 999: 평타 막음
-    b.useActive(0); assert.strictEqual(1e5 - f.hp, 1248);
-    for (let i = 0; i < 17; i++) b.step(0.05); assert.strictEqual(1e5 - f.hp, 2496, "0.8초 뒤 한 번 더");
-    for (let i = 0; i < 40; i++) b.step(0.05); assert(1e5 - f.hp < 2600, "총 2번");
+    b.useActive(0); assert.strictEqual(1e5 - f.hp, 936);
+    for (let i = 0; i < 17; i++) b.step(0.05); assert.strictEqual(1e5 - f.hp, 1872, "0.8초 뒤 한 번 더");
+    for (let i = 0; i < 40; i++) b.step(0.05); assert(1e5 - f.hp < 2000, "총 2번");
   }
   { // 범위 정지 (면역 제외), 전체 느려짐 (면역 제외)
     const b = create(D, "s5", ["pol5", "pol7"], "zap", 1, () => 0.99); b.enemy.hp = b.enemy.max = 1e9; b.queue = []; b.held = [];
@@ -330,7 +338,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   const v5 = structuredClone(D); v5.version = 5; v5.characters = v5.characters.filter(c => !c.series); delete v5.config.series;
   v5.characters.find(c => c.id === "prof").cost = 300; v5.config.repeat = { decay: 0.08, min: 0.3 }; v5.stages.find(s => s.id === "s20").reward.xp = 99999; v5.stages.find(s => s.id === "s2").reward.xp = 77;
   const m = withDefaults(D, v5);
-  assert(m.version === 13 && m.characters.length === 50 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.1, "비용·반복");
+  assert(m.version === 14 && m.characters.length === 50 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.2, "비용·반복");
   assert.strictEqual(m.stages.find(s => s.id === "s20").reward.xp, D.stages.find(s => s.id === "s20").reward.xp);
   assert.strictEqual(m.stages.find(s => s.id === "s2").reward.xp, 77, "초반 스테이지는 관리자 값 유지");
 }
@@ -357,7 +365,7 @@ console.log("OK");
   const Q = require("./quest.js"), G = require("./growth.js"), u = G.state({});
   const day = n => new Date(2026, 11, n, 12).getTime();   // 2026-12-07 은 월요일
   assert(Q.checkIn(u, day(7)) && u.gems === 330 && !Q.checkIn(u, day(7)), "출석은 하루 한 번");
-  assert(Q.checkIn(u, day(9)) && u.xp === 3000, "하루 빠져도 다음 칸");
+  assert(Q.checkIn(u, day(9)) && u.xp === 1000, "하루 빠져도 다음 칸");
   assert(!Q.claim(u, "day", "d1", day(9)));
   Q.add(u, { win: 3, kill: 60, lvup: 3 }, day(9));
   for (const id of ["d1", "d2", "d3"]) assert(Q.claim(u, "day", id, day(9)));

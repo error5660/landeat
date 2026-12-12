@@ -113,7 +113,7 @@ function menu() {
   $("#start").disabled = !pick.deck.length || !pick.stage;
 }
 // ---- 메인 로비: 헤더(레벨·재화), 배너(현재 스테이지), 소식 ----
-const NEWS = ["메인 스토리 3~5장이 열렸어요", "지역 탐사에 특급·극한·지옥·신화가 생겼어요", "설정에서 쿠폰을 입력할 수 있어요"];
+const NEWS = ["3~5장에 새 적과 보스 35종이 나타났어요", "캐릭터 레벨 상한이 스토리 진행에 따라 열려요", "원거리 캐릭터의 공격력과 사거리를 조정했어요"];
 // 숫자가 바뀌면 세어 올라가며 튐
 function tick(node, to) {
   const from = Number(node.dataset.v);
@@ -273,7 +273,7 @@ function upgrade(change, label) {
 
 function growthMenu() {
   const pl = Growth.playerLevel(D, user), cap = Growth.levelCap(D, user), per = D.config.player.xpPerLevel;
-  $("#level").replaceChildren(make("b", "", `플레이어 Lv${pl}`), bar(user.playerXp % per, per), make("span", "", `캐릭터 레벨 제한 ${cap}`));
+  $("#level").replaceChildren(make("b", "", `플레이어 Lv${pl}`), bar(user.playerXp % per, per), make("span", "", `캐릭터 레벨 제한 ${cap}` + (Growth.nextCap(D, user) ? ` (${Growth.nextCap(D, user)[0]}번 깨면 ${Growth.nextCap(D, user)[1]})` : "")));
 
   const mine = D.characters.filter(d => Growth.owned(user, d));
   const powers = [["max", "지갑 최대치", "coin"], ["regen", "충전 속도", "boost"]];
@@ -742,6 +742,7 @@ function enter(data) {
   $("#logout").hidden = !account; $("#reset").hidden = !account || PREVIEW;
   $("#got").hidden = true;
   synced = Growth.state(user);
+  if (Growth.clampLevels(D, user)) { const [progress, delta] = snapshot(); if (account && !PREVIEW) save(() => account.saveProgress(progress, delta)); }
   $("#gate").hidden = true; $("#menu").hidden = false;
   go("home");
   publishRank();

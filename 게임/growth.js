@@ -23,7 +23,7 @@ const Growth = (() => {
     return `보석 ${gems}개를 받았어요`;
   }
   const char = (u, id) => ({ lv: 1, plus: 0, form: 1, dup: 0, ...u.chars[id] });
-  const playerLevel = (D, u) => 1 + Math.floor(u.playerXp / D.config.player.xpPerLevel);
+  const playerLevel = (D, u) => Math.min(D.config.player.maxLevel, 1 + Math.floor(u.playerXp / D.config.player.xpPerLevel));
   // 보유: 시작 캐릭터, 클리어 보상(기록에서 계산), 가차
   const owned = (u, def) => !!(def.start || (def.unlock && u.clears?.[def.unlock] > 0) || char(u, def.id).own);
   // 시리즈 모집: 신화·전설·리텍은 그 시리즈 캐릭터만, 시리즈 없는 "상시 모집"은 시리즈에 속하지 않은 캐릭터만. 희귀·영웅은 언제나 공통
@@ -57,13 +57,22 @@ const Growth = (() => {
     u.chars[id] = { ...c, dup: c.dup - 1 };
     return true;
   }
-  // 플레이어 레벨별 캐릭터 일반 레벨 제한: 표의 점 사이를 직선으로 이음
+  // 캐릭터 일반 레벨 제한: 깬 메인 스토리 번호가 높아질수록 풀림
+  const stageReached = u => Math.max(0, ...Object.keys(u.clears || {}).map(id => +(/^s(\d+)$/.exec(id)?.[1] || 0)));
+  const nextCap = (D, u) => D.config.player.stageCaps.find(c => c[0] > stageReached(u));
+  // 상한을 넘은 캐릭터는 상한까지 내리고, 그 구간에 쓴 경험치는 돌려줌
+  function clampLevels(D, u) {
+    const cap = levelCap(D, u); let changed = false;
+    for (const [id, c] of Object.entries(u.chars)) {
+      if (!(c.lv > cap)) continue;
+      for (let lv = cap; lv < c.lv; lv++) u.xp += levelCost(D, lv);
+      u.chars[id] = { ...c, lv: cap }; changed = true;
+    }
+    return changed;
+  }
   function levelCap(D, u) {
-    const pl = playerLevel(D, u), t = D.config.player.caps;
-    const i = t.findIndex(p => p[0] > pl);
-    if (i < 0) return Math.min(D.config.growth.maxLevel, t[t.length - 1][1]);
-    const [a, x] = t[i - 1], [b, y] = t[i];
-    return Math.floor(x + (y - x) * (pl - a) / (b - a));
+    const n = stageReached(u), t = D.config.player.stageCaps;
+    return Math.min(D.config.growth.maxLevel, t.filter(c => c[0] <= n).at(-1)[1]);
   }
   // 1레벨 기본치에 대한 배수 (합연산)
   function mult(D, lv, plus) {
@@ -144,7 +153,7 @@ const Growth = (() => {
     for (const r of [stage.reward, first && stage.first]) {
       if (!r) continue;
       const xp = r.xpMin < r.xp ? r.xpMin + Math.floor(rand() * (r.xp - r.xpMin + 1)) : r.xp || 0;
-      got.xp += Math.round(xp * k); got.playerXp += Math.round((r.playerXp || 0) * k); got.gems += r.gems || 0;
+      got.xp += Math.round(xp * k * (D.config.xpRate ?? 1)); got.playerXp += Math.round((r.playerXp || 0) * k); got.gems += r.gems || 0;
       if (r.mats && MATS[r.mats.type] && r.mats.count) got_mats[r.mats.type] = (got_mats[r.mats.type] || 0) + r.mats.count;
     }
     for (const key in got) u[key] += got[key];
@@ -162,6 +171,6 @@ const Growth = (() => {
     }).map(c => c.id);
     return got;
   }
-  return { MATS, matOf, canPay, state, redeem, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, mult, grown, battleData, combos, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
+  return { MATS, matOf, canPay, state, redeem, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, nextCap, clampLevels, mult, grown, battleData, combos, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
 })();
 if (typeof module !== "undefined") module.exports = Growth;
