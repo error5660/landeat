@@ -217,7 +217,7 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "lais").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 18 && m.enemies.length === 82 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.version === 19 && m.enemies.length === 82 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
   assert(m.characters.filter(c => c.start).length === 1 && m.characters.filter(c => c.unlock).length === 7 && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
   assert.deepStrictEqual(withDefaults(D, D).enemies.length, 82);
@@ -343,7 +343,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   const v5 = structuredClone(D); v5.version = 5; v5.characters = v5.characters.filter(c => !c.series); delete v5.config.series;
   v5.characters.find(c => c.id === "prof").cost = 300; v5.config.repeat = { decay: 0.08, min: 0.3 }; v5.stages.find(s => s.id === "s20").reward.xp = 99999; v5.stages.find(s => s.id === "s2").reward.xp = 77;
   const m = withDefaults(D, v5);
-  assert(m.version === 18 && m.characters.length === 60 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.2, "비용·반복");
+  assert(m.version === 19 && m.characters.length === 60 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.2, "비용·반복");
   assert.strictEqual(m.stages.find(s => s.id === "s20").reward.xp, D.stages.find(s => s.id === "s20").reward.xp);
   assert.strictEqual(m.stages.find(s => s.id === "s2").reward.xp, 77, "초반 스테이지는 관리자 값 유지");
 }
@@ -478,4 +478,14 @@ console.log("OK");
   const m = withDefaults(D, old);
   assert(m.stages[0].newStats && !m.stages.find(s => s.id === "adv5").newStats, "이전 표시");
   console.log("뒤 스테이지 세기 유지 OK");
+}
+
+{ // 연구력: 단계당 0.2초, 최소 2초, 옛 게시본에도 적용
+  const u = G.state({}), cd = (id, n) => G.battleData(D, { ...u, power: { ...u.power, research: n } }).characters.find(c => c.id === id).cooldown;
+  assert.deepStrictEqual([cd("dudu", 0), cd("dudu", 29), cd("tupac", 29), cd("doraji", 10)], [5, 2, 5.2, 25]);
+  u.xp = 40; assert(G.powerUp(D, u, "research") && u.xp === 0 && u.power.research === 1);
+  const old = structuredClone(D); old.version = 18; delete old.config.power.research; old.characters.find(c => c.id === "dudu").cooldown = 2;
+  const m = withDefaults(D, old);
+  assert(m.config.power.research.levels === 29 && m.characters.find(c => c.id === "dudu").cooldown === 5, "18 → 19");
+  console.log("연구력 OK");
 }

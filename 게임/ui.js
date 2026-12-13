@@ -97,7 +97,7 @@ function menu() {
   $("#chars").replaceChildren(...sorted("#deck-filter", "#chars", mine).map((c, n) => {
     const i = pick.deck.indexOf(c.id), g = Growth.grown(D, user, c);
     return rowCard(c, n, { on: i >= 0, badge: i >= 0 ? String(i + 1) : "", label: i >= 0 ? `${c.name}, 덱 ${i + 1}번째` : c.name,
-      stats: [["코스트", c.cost, "cost"], ["재사용", c.cooldown + "초"], ["체력", g.hp], ["공격", g.atk]], click: () => {
+      stats: [["코스트", c.cost, "cost"], ["재사용", Growth.recharge(D, user, c.cooldown) + "초"], ["체력", g.hp], ["공격", g.atk]], click: () => {
         if (i >= 0) pick.deck.splice(i, 1);
         else if (pick.deck.length < 8) pick.deck.push(c.id);
         else { Sound.sfx("deny"); return $("#slots").animate([{ transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "none" }], 180); }
@@ -276,11 +276,11 @@ function growthMenu() {
   $("#level").replaceChildren(make("b", "", `플레이어 Lv${pl}`), bar(user.playerXp % per, per), make("span", "", `캐릭터 레벨 제한 ${cap}` + (Growth.nextCap(D, user) ? ` (${Growth.nextCap(D, user)[0]}번 깨면 ${Growth.nextCap(D, user)[1]})` : "")));
 
   const mine = D.characters.filter(d => Growth.owned(user, d));
-  const powers = [["max", "지갑 최대치", "coin"], ["regen", "충전 속도", "boost"]];
+  const powers = [["max", "지갑 최대치", "coin"], ["regen", "충전 속도", "boost"], ["research", "연구력", "research"]];
   if (!mine.some(d => d.id === focus) && !powers.some(p => "power:" + p[0] === focus)) focus = mine[0]?.id;
   const pick_ = id => () => { focus = id; menu(); };
   $("#roster").replaceChildren(
-    ...powers.map(([key, name, icon], n) => unitCard({ name, tag: "기지", color: "#ffd54f" }, n, { pic: Art.img(Art.icon(icon)), meta: [make("span", "", `${user.power[key]}단계`)], on: focus === "power:" + key, click: pick_("power:" + key) })),
+    ...powers.map(([key, name, icon], n) => unitCard({ name, tag: "기지", color: "#ffd54f" }, n, { pic: Art.img(Art.icon(icon)), meta: [make("span", "", `${user.power[key] + (key === "research" ? 1 : 0)}단계`)], on: focus === "power:" + key, click: pick_("power:" + key) })),
     ...sorted("#grow-filter", "#roster", mine).map((d, n) => {
       const c = Growth.char(user, d.id), ready = Growth.nextForm(D, user, d.id);
       return unitCard(d, n + 2, { extra: make("span", "umeter", Object.assign(make("i", ""), { style: `width:${Math.min(100, c.lv / cap * 100)}%` })), pic: portrait(Growth.grown(D, user, d)), on: focus === d.id, click: pick_(d.id),
@@ -299,8 +299,8 @@ function growthMenu() {
     const [key, name, icon] = power, p = D.config.power[key], cost = Growth.powerCost(D, user, key), now = user.power[key];
     hero.replaceChildren(
       make("div", "stage-box", Art.img(Art.icon(icon), "px portrait")),
-      make("div", "info", make("h2", "", name), make("p", "", `${now} / ${p.levels} 단계`), bar(now, p.levels),
-        make("p", "", `전투 ${name} +${p.add * now}${cost === null ? "" : ` → +${p.add * (now + 1)}`}`)),
+      make("div", "info", make("h2", "", name), make("p", "", key === "research" ? `${now + 1} / ${p.levels + 1} 단계` : `${now} / ${p.levels} 단계`), bar(now, p.levels),
+        make("p", "", key === "research" ? `모든 아군 재생산 -${(p.add * now).toFixed(1)}초${cost === null ? "" : ` → -${(p.add * (now + 1)).toFixed(1)}초`} (최소 ${p.min}초)` : `전투 ${name} +${p.add * now}${cost === null ? "" : ` → +${p.add * (now + 1)}`}`)),
       make("div", "buys", buy("파워업", cost === null ? "최대" : `경험치 ${cost}`, cost === null || user.xp < cost, () => upgrade(() => Growth.powerUp(D, user, key), "POWER UP!"))));
     return;
   }

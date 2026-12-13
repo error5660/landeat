@@ -236,7 +236,7 @@ function matStages() {
   }));
 }
 const GAME_DATA = {
-  version: 18,
+  version: 19,
   config: {
     field: 1000,
     speed: 1.3,   // 전투 진행 속도 배수
@@ -286,7 +286,8 @@ const GAME_DATA = {
       { name: "우주선 정비", chars: ["space1", "space5"], type: "hp", v: 1.12 },
       { name: "별똥별", chars: ["space2", "space6"], type: "atk", v: 1.12 },
     ],
-    power: { max: { levels: 10, add: 50, cost: 200 }, regen: { levels: 10, add: 3, cost: 200 } },     // 비용 = cost × 다음 단계
+    power: { max: { levels: 10, add: 50, cost: 200 }, regen: { levels: 10, add: 3, cost: 200 },
+      research: { levels: 29, add: 0.2, cost: 40, min: 2 } },   // 비용 = cost × 다음 단계. research=연구력: 단계마다 아군 재생산 add 초 감소(최소 min 초)
   },
   baseSkills: [
     { id: "shock",  name: "충격파",    cooldown: 30, uses: 2, power: 150, range: 400 },   // power=밀리는 거리, 면역 무시
@@ -296,7 +297,7 @@ const GAME_DATA = {
   ],
   characters: [
     { id: "prof", sprite: "scholar",    name: "교수님",            grade: "리텍", role: "특수형",   color: "#7e57c2", cost: 1600, cooldown: 40, hp: 3700,  atk: 420, range: 114, interval: 2.4, speed: 30, attack: "far", band: [69, 114], mez: [{ type: "disable", chance: 0.5, duration: 5 }], active: { name: "기말고사", cooldown: 20, mult: 2, radius: 250 }, forms: { 3: { mez: [{ type: "stop", chance: 0.2, duration: 1.5 }] } } },
-    { id: "dudu", sprite: "hedgehog", name: "고슴도치 두두", grade: "일반", start: true, role: "고기방패", color: "#a1887f", cost: 50, cooldown: 2, hp: 250, atk: 20, range: 30, interval: 1.23, speed: 50, kb: 3, attack: "single", mez: [], desc: "싸고 빨리 나오는 고기방패. 앞을 채운다." },
+    { id: "dudu", sprite: "hedgehog", name: "고슴도치 두두", grade: "일반", start: true, role: "고기방패", color: "#a1887f", cost: 50, cooldown: 5, hp: 250, atk: 20, range: 30, interval: 1.23, speed: 50, kb: 3, attack: "single", mez: [], desc: "싸고 빨리 나오는 고기방패. 앞을 채운다." },
     { id: "lais", sprite: "shield",    name: "라이스트뤼고네스",  grade: "희귀", role: "방어형",   color: "#546e7a", cost: 600, cooldown: 18, hp: 3200, atk: 120, range: 45,  interval: 2.4, speed: 28, attack: "area", splash: 50, mez: [MZ.push(0.25, 60)],
       desc: "큰 방패로 전선을 버티는 거인. 체력이 높고 주변 적을 함께 때리며 가끔 밀쳐낸다.", forms: { 3: { mez: [MZ.slow(0.3, 0.4, 3)] } } },
     { id: "einstein", sprite: "clock",name: "어인슈타인",        grade: "영웅", role: "메즈",     color: "#26c6da", cost: 950, cooldown: 26, hp: 2400,  atk: 195,  range: 102, interval: 2.0, speed: 30, attack: "single", mez: [{ type: "stop", chance: 0.4, duration: 2 }], forms: { 3: { mez: [{ type: "slow", chance: 0.5, value: 0.5, duration: 3 }] } } },
@@ -306,9 +307,9 @@ const GAME_DATA = {
     { id: "son", sprite: "striker",     name: "송훙민",            grade: "전설", role: "특수형",   color: "#42a5f5", cost: 1200, cooldown: 30,  hp: 2900,  atk: 315, range: 93, interval: 1.6, speed: 50, attack: "single", mez: [{ type: "push", chance: 0.3, value: 40 }], active: { name: "감아차기", cooldown: 15, mult: 4, radius: 60 }, forms: { 3: { mez: [{ type: "stop", chance: 0.2, duration: 1 }] } } },
     { id: "buzz", sprite: "speaker",    name: "버즈",              grade: "영웅", role: "메즈",     color: "#fbc02d", cost: 900, cooldown: 24, hp: 2200, atk: 175, range: 96, interval: 2.0, speed: 32, attack: "single", mez: [MZ.weaken(0.5, 0.35, 4)],
       desc: "윙윙거리는 소리로 적의 공격력을 떨어뜨린다. 3형태에서는 특수 능력까지 막는다.", forms: { 3: { mez: [MZ.disable(0.3, 3)] } } },
-    { id: "minchul", sprite: "minchul", name: "강민철", grade: "일반", unlock: "s4", role: "돌격형", color: "#1f4aa8", cost: 200, cooldown: 2, hp: 500, atk: 62, range: 32, interval: 0.9, speed: 60, kb: 3, attack: "single", mez: [], desc: "가까이 붙어 빠르게 때리는 공격수." },
-    { id: "tupac", sprite: "tupac", name: "투팍", grade: "일반", unlock: "s7", role: "원거리형", color: "#1c2a5a", cost: 350, cooldown: 2.2, hp: 1000, atk: 250, range: 75, interval: 4.23, speed: 50, kb: 3, attack: "single", mez: [], desc: "중거리에서 한 방씩 세게 때린다. 다음 공격까지 오래 걸린다." },
-    { id: "doraji", sprite: "doraji", name: "도라지", grade: "일반", unlock: "s17", role: "범위형", color: "#d9c08a", size: 1.1, cost: 1400, cooldown: 18.2, hp: 2500, atk: 700, range: 32, interval: 2.23, speed: 40, kb: 1, attack: "area", splash: 32, reachAll: true, mez: [], desc: "거대한 주력. 앞의 적을 한꺼번에 때리고 잘 밀리지 않는다." },
+    { id: "minchul", sprite: "minchul", name: "강민철", grade: "일반", unlock: "s4", role: "돌격형", color: "#1f4aa8", cost: 200, cooldown: 7, hp: 500, atk: 62, range: 32, interval: 0.9, speed: 60, kb: 3, attack: "single", mez: [], desc: "가까이 붙어 빠르게 때리는 공격수." },
+    { id: "tupac", sprite: "tupac", name: "투팍", grade: "일반", unlock: "s7", role: "원거리형", color: "#1c2a5a", cost: 350, cooldown: 11, hp: 1000, atk: 250, range: 75, interval: 4.23, speed: 50, kb: 3, attack: "single", mez: [], desc: "중거리에서 한 방씩 세게 때린다. 다음 공격까지 오래 걸린다." },
+    { id: "doraji", sprite: "doraji", name: "도라지", grade: "일반", unlock: "s17", role: "범위형", color: "#d9c08a", size: 1.1, cost: 1400, cooldown: 27, hp: 2500, atk: 700, range: 32, interval: 2.23, speed: 40, kb: 1, attack: "area", splash: 32, reachAll: true, mez: [], desc: "거대한 주력. 앞의 적을 한꺼번에 때리고 잘 밀리지 않는다." },
     // ===== 상시 모집 신규 5명 (이동 속도 1.0 = 40) =====
     { id: "choi", sprite: "choi", name: "저격수 최저격", grade: "희귀", role: "원거리형", color: "#c9b27c", cost: 600, cooldown: 17, hp: 1800, atk: 195, range: 108, interval: 2.7, speed: 26, attack: "single", mez: [],
       desc: "적당한 사거리에서 적 하나를 꾸준히 쏘는 원거리 사수. 강민철보다 세지만 비싸다. 근거리 캐릭터가 닿기 어려운 원거리 적 상대용.", forms: { 3: { mez: [MZ.slow(0.2, 0.25, 2)] } } },
@@ -416,12 +417,12 @@ const GAME_DATA = {
     { id: "miho", sprite: "miho", name: "꼬마 구미호 미호", grade: "전설", role: "범위 메즈", color: "#ec407a", cost: 1500, cooldown: 40, hp: 3200, atk: 380, range: 120, interval: 3.5, speed: 26, attack: "far", band: [66, 120], dropStage: "adv10", dropChance: 0.3, mez: [MZ.stop(0.25, 1.2), MZ.slow(0.5, 0.5, 3)],
       desc: "아홉 꼬리로 넓은 구간을 홀린다." },
     // ---- 2장 클리어 보상 (일반) ----
-    { id: "haenyeo", sprite: "haenyeo", name: "해녀 순덕", grade: "일반", unlock: "s2", role: "방어형", color: "#37474f", cost: 100, cooldown: 2, hp: 1000, atk: 5, range: 24, interval: 2.23, speed: 40, kb: 1, attack: "area", splash: 24, reachAll: true, mez: [], desc: "체력이 높은 벽. 공격은 약하지만 잘 밀리지 않는다." },
+    { id: "haenyeo", sprite: "haenyeo", name: "해녀 순덕", grade: "일반", unlock: "s2", role: "방어형", color: "#37474f", cost: 100, cooldown: 8, hp: 1000, atk: 5, range: 24, interval: 2.23, speed: 40, kb: 1, attack: "area", splash: 24, reachAll: true, mez: [], desc: "체력이 높은 벽. 공격은 약하지만 잘 밀리지 않는다." },
     { id: "hunter", sprite: "hunter", name: "밀림 사냥꾼 보라", grade: "일반", role: "원거리형", color: "#558b2f", cost: 520, cooldown: 14, hp: 1300, atk: 220, range: 108, interval: 3.0, speed: 30, attack: "single", dropStage: "s56", dropChance: 0.5, dropPity: 3, mez: [], forms: { 3: { mez: [MZ.slow(0.3, 0.4, 3)] } },
       desc: "멀리서 활로 한 명씩 정확히 맞힌다. 몸이 약해 앞줄이 필요하다." },
-    { id: "bungeo", sprite: "bungeo", name: "붕어빵외길인생 만복", grade: "일반", unlock: "s13", role: "범위형", color: "#bf360c", cost: 500, cooldown: 2, hp: 750, atk: 350, range: 36, interval: 1.63, speed: 50, kb: 4, attack: "area", splash: 36, reachAll: true, mez: [], desc: "앞의 적을 한꺼번에 때리는 범위 공격수. 체력은 낮다." },
-    { id: "camel", sprite: "camel", name: "낙타상인 조셉", grade: "일반", unlock: "s10", role: "돌격형", color: "#c77f2e", cost: 400, cooldown: 2, hp: 1250, atk: 32, range: 30, interval: 0.33, speed: 150, kb: 5, attack: "single", mez: [], desc: "아주 빠르게 파고들어 쉴 새 없이 때린다. 자주 튕겨 난다." },
-    { id: "tteok", sprite: "tteok", name: "떡방아 달토끼", grade: "일반", unlock: "s16", role: "원거리형", color: "#f48fb1", cost: 900, cooldown: 10.2, hp: 2000, atk: 875, range: 86, interval: 4.3, speed: 50, kb: 3, attack: "single", mez: [], desc: "아주 먼 거리에서 크게 때린다." },
+    { id: "bungeo", sprite: "bungeo", name: "붕어빵외길인생 만복", grade: "일반", unlock: "s13", role: "범위형", color: "#bf360c", cost: 500, cooldown: 8.33, hp: 750, atk: 350, range: 36, interval: 1.63, speed: 50, kb: 4, attack: "area", splash: 36, reachAll: true, mez: [], desc: "앞의 적을 한꺼번에 때리는 범위 공격수. 체력은 낮다." },
+    { id: "camel", sprite: "camel", name: "낙타상인 조셉", grade: "일반", unlock: "s10", role: "돌격형", color: "#c77f2e", cost: 400, cooldown: 9, hp: 1250, atk: 32, range: 30, interval: 0.33, speed: 150, kb: 5, attack: "single", mez: [], desc: "아주 빠르게 파고들어 쉴 새 없이 때린다. 자주 튕겨 난다." },
+    { id: "tteok", sprite: "tteok", name: "떡방아 달토끼", grade: "일반", unlock: "s16", role: "원거리형", color: "#f48fb1", cost: 900, cooldown: 19, hp: 2000, atk: 875, range: 86, interval: 4.3, speed: 50, kb: 3, attack: "single", mez: [], desc: "아주 먼 거리에서 크게 때린다." },
   ],
   enemies: [
     { id: "slime", sprite: "slime", name: "럽젤몬", color: "#8bc34a", hp: 90, atk: 8, range: 24, interval: 1.57, speed: 25, kb: 3, bounty: 15, attack: "single", late: { "hp": 2.222, "atk": 3.019 }, mez: [], immune: [], desc: "어디서나 볼 수 있는 젤리 몬스터. 약하고 느리다.", ability: "특별한 능력 없음. 수로 밀어붙인다.", look: "연둣빛 반투명 몸에 반짝이는 하이라이트, 동그란 두 눈." },

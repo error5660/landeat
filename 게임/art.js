@@ -435,6 +435,7 @@ const Art = (() => {
     shock: ["#ffe082", "X..X....", ".X.XX...", "..XXXX..", "XXXXXXXX", "..XXXX..", ".X.XX...", "X..X....", "........"],
     zap: ["#fff176", "....XXX.", "...XXX..", "..XXX...", ".XXXXXX.", "...XXX..", "..XXX...", "..XX....", "..X....."],
     heal: ["#a5d6a7", "..XXXX..", "..XXXX..", "XXXXXXXX", "XXXXXXXX", "XXXXXXXX", "XXXXXXXX", "..XXXX..", "..XXXX.."],
+    research: ["#b39ddb", "XXXXXXXX", ".X....X.", "..XXXX..", "...XX...", "...XX...", "..X..X..", ".X.XX.X.", "XXXXXXXX"],
     boost: ["#80deea", "X...X...", "XX..XX..", ".XX..XX.", "..XX..XX", "..XX..XX", ".XX..XX.", "XX..XX..", "X...X..."],
     skill: ["#ffab91", "...XX...", "...XX...", "XXXXXXXX", ".XXXXXX.", "..XXXX..", ".XXXXXX.", ".XX..XX.", "X......X"],
     stop: ["#ffeb3b", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX...", "...XX...", "..X..X..", ".X.XX.X.", "XXXXXXXX"],

@@ -144,6 +144,8 @@ function withDefaults(base, data) {
       enemies: data.enemies.map(swap(base.enemies, ["slime", "rat", "boar", "crow", "golem", "boss"])),
       stages: data.stages.map(s => { const b = /^(s([1-9]|1\d|20)|adv\d+)$/.test(s.id) && base.stages.find(x => x.id === s.id); return b ? { ...s, ...(b.newStats ? { newStats: true } : {}), baseHp: b.baseHp, desc: b.desc, waves: structuredClone(b.waves) } : s; }) };
   }
+  // 19 미만: 기본 캐릭터 재생산 시간을 연구력 0 기준으로
+  if (from < 19) data = { ...data, characters: data.characters.map(u => { const b = ["dudu", "haenyeo", "minchul", "tupac", "camel", "bungeo", "tteok", "doraji"].includes(u.id) && base.characters.find(x => x.id === u.id); return b ? { ...u, cooldown: b.cooldown } : u; }) };
   // 14 미만: 성장 속도·레벨 제한을 새 규칙으로, 2~5장과 지역 탐사의 적 세기도 새 값으로
   if (from < 14) {
     const c = base.config;
@@ -155,7 +157,7 @@ function withDefaults(base, data) {
   }
   // 그림 키가 생기기 전에 게시한 데이터는 같은 id 의 기본 그림을 사용
   const art = (key, list) => list.map(x => ({ [key]: base.characters.concat(base.enemies, base.stages).find(y => y.id === x.id)?.[key], ...x }));
-  const out = { ...base, ...data, config: { ...base.config, ...data.config } };
+  const out = { ...base, ...data, config: { ...base.config, ...data.config, power: { ...base.config.power, ...data.config?.power } } };
   out.stages = dropTwins(base, out.stages);
   return { ...out, characters: art("sprite", out.characters), enemies: art("sprite", out.enemies), stages: art("bg", out.stages) };
 }
