@@ -184,12 +184,13 @@ if (typeof document !== "undefined") {
       field(u, "size", "크기 배수 (비우면 1)"), asset(u, "image", "올린 그림 (있으면 우선)", "image"), asset(u, "sound", "공격 소리", "audio"));
     if (isEnemy) basic.append(field(u, "bounty", "처치 보상 자원"), field(u, "boss", "보스 (치료 대상 제외)", "checkbox"), field(u, "hidden", "도감에 숨김", "checkbox"));
     else basic.append(field(u, "grade", "등급", "text", GRADES.map(g => [g, g])), field(u, "series", "시리즈 (신화·전설·리텍은 그 시리즈 모집에서만 나옴)", "text", [["", "없음 (상시 모집)"], ...(D.config.series || []).map(s => [s.id, s.name])]), field(u, "weight", "같은 등급 안 뽑힘 가중치 (비우면 1)"), field(u, "role", "역할", "text"), field(u, "start", "처음부터 보유", "checkbox"),
-      field(u, "unlock", "이 스테이지를 처음 깨면 획득 (지금은 쓰지 않음)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]),
+      field(u, "unlock", "이 스테이지를 처음 깨면 획득 (기본 캐릭터가 씀)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]),
       field(u, "dropStage", "클리어하면 얻을 수 있음 (스테이지)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]), field(u, "dropChance", "얻을 확률 (0.6 = 60%, 아직 없을 때만)"), field(u, "dropPity", "연속 실패 몇 번째 뒤 확정 (0이면 없음)"),
       field(u, "cost", "생산 비용"), field(u, "cooldown", "재생산 대기(초)"));
-    const battle = group("전투 능력", field(u, "hp", "체력"), field(u, "atk", "공격력"), field(u, "speed", "이동 속도"), field(u, "interval", "공격 주기(초, 작을수록 빠름)"),
+    const battle = group("전투 능력", field(u, "hp", "체력"), field(u, "atk", "공격력"), field(u, "speed", "이동 속도"), field(u, "kb", "히트백 횟수 (비우면 3, 1이면 없음)"), field(u, "interval", "공격 주기(초, 작을수록 빠름)"),
       field(u, "range", "사거리"), field(u, "attack", "공격 방식", "text", [["single", "한 명"], ["area", "대상 주변 범위"], ["far", "원거리 구간 전부"], ...(isEnemy ? [["shell", "포격 (아군 밀집 지점)"], ["snipe", "저격 (가장 뒤 아군)"]] : [])]));
     if (u.attack === "area" || u.attack === "shell") battle.append(field(u, "splash", "범위 반경"));
+    if (u.attack === "area") battle.append(field(u, "reachAll", "사거리 안 전부 때리기 (켜면 범위 반경은 안 씀)", "checkbox"));
     if (u.attack === "far" || u.attack === "shell" || u.attack === "snipe") { u.band ||= [100, u.range]; battle.append(field(u.band, 0, "구간 시작 거리"), field(u.band, 1, "구간 끝 거리")); }
     else if (u.band) { battle.append(field(u.band, 0, "때릴 수 있는 최소 거리 (이보다 가까운 적은 못 때림)"), field(u.band, 1, "구간 끝 거리"), bar(button("최소 거리 없애기", () => { delete u.band; changed(); }, "danger"))); }
     else if (!isEnemy) battle.append(bar(button("+ 최소 사거리 주기 (원거리 단일·범위)", () => { u.band = [100, u.range]; changed(); })));

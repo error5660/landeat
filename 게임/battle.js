@@ -26,7 +26,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     const u = { def, side, dir: side === "ally" ? -1 : 1, x: x ?? (side === "ally" ? C.field - 20 : 20),
       hp: def.hp * hpMult, max: def.hp * hpMult, atk: def.atk * atkMult, atkMult, interval: def.interval, cd: 0, st: {}, buff: null, phase: 0, dr: null, guardCd: def.guard?.every || 0, lastUsed: false,
       shield: (def.shield?.hp || 0) * hpMult, shieldMax: (def.shield?.hp || 0) * hpMult, marchCd: def.march?.every || 0,
-      atkCount: 0, burrow: 0, burrowCd: def.burrow?.every || 0, healCd: def.heal?.every || 0, charge: null };
+      atkCount: 0, kb: 0, burrow: 0, burrowCd: def.burrow?.every || 0, healCd: def.heal?.every || 0, charge: null };
     B.units.push(u);
     return u;
   }
@@ -42,8 +42,11 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
       else target.st[m.type] = { t: m.duration, v: m.value };   // 같은 종류는 무조건 덮어씀
     }
   }
+  // 히트백 (냥코): 체력이 1/kb 씩 깎일 때마다 뒤로 튕김. 그동안 무적이고 아무것도 못 함. 거리 165·23프레임 = 우리 35·0.77초
+  const KB_TIME = 0.77, KB_DIST = 35;
   function hit(src, target, dmg) {
-    if (target.burrow) return;                        // 땅속은 아무것도 닿지 않음
+    if (target.burrow || target.kb > 0) return;       // 땅속·히트백 중에는 아무것도 닿지 않음
+    const before = target.hp, kb = target.def.kb ?? 3;
     const g = target.def.guard;                       // 방어 태세: 맞을 때 확률 / 체력 이하 한 번 / 주기마다 → 잠시 받는 피해 감소
     if (g?.chance && !target.dr && rand() < g.chance) target.dr = { t: g.duration, v: g.v };
     if (target.dr) dmg *= 1 - target.dr.v;
@@ -52,25 +55,27 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
       target.shield -= take; dmg -= take;
     }
     target.hp -= dmg;
+    if (target.hp > 0 && Math.ceil(target.hp * kb / target.max) < Math.ceil(before * kb / target.max)) { target.kb = KB_TIME; target.charge = null; }
     if (g?.below && !target.lastUsed && target.hp > 0 && target.hp <= target.max * g.below) { target.lastUsed = true; target.dr = { t: g.duration, v: g.v }; }
     applyMez(src, target);
   }
-  // 앞(+)/뒤(-) 거리. 살짝 겹쳐 지나친 상대도 때릴 수 있게 -30까지 허용
+  // 앞(+)/뒤(-) 거리. 뒤로는 BACK 까지 때림 (냥코 -320 = 우리 69)
   const dist = (u, t) => (t.x - u.x) * u.dir;
+  const BACK = -69;
   const damage = u => u.atk * (u.st.weaken ? 1 - u.st.weaken.v : 1);
 
   function attack(u) {
-    const foes = B.units.filter(f => f.side !== u.side && f.hp > 0 && !f.burrow);
+    const foes = B.units.filter(f => f.side !== u.side && f.hp > 0 && !f.burrow && !(f.kb > 0));
     const base = u.side === "ally" ? B.enemy : B.ally;
     const far = u.def.attack === "far";
-    const [lo, hi] = u.def.band || [-30, u.def.range];   // band 가 있으면 가까운 쪽은 못 때림 (원거리 단일·범위)
+    const [lo, hi] = u.def.band || [BACK, u.def.range];   // band 가 있으면 가까운 쪽은 못 때림 (원거리 단일·범위)
     const inRange = t => dist(u, t) >= lo && dist(u, t) <= hi;
     const targets = foes.filter(inRange).sort((a, b) => dist(u, a) - dist(u, b));
     let hits = targets, hitBase = false, cx;
     if (far) { hitBase = inRange(base); cx = u.x + u.dir * (lo + hi) / 2; }
     else if (targets.length) {
       cx = targets[0].x;
-      hits = u.def.attack === "area" ? foes.filter(f => Math.abs(f.x - cx) <= u.def.splash) : [targets[0]];
+      hits = u.def.reachAll ? targets : u.def.attack === "area" ? foes.filter(f => Math.abs(f.x - cx) <= u.def.splash) : [targets[0]];
     } else { hitBase = inRange(base); cx = base.x; }
     if (!hits.length && !hitBase) return false;
     const dmg = damage(u);
@@ -81,7 +86,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
   }
 
   // ---- 적 특수 능력 ----
-  const foesOf = u => B.units.filter(f => f.side !== u.side && f.hp > 0 && !f.burrow);
+  const foesOf = u => B.units.filter(f => f.side !== u.side && f.hp > 0 && !f.burrow && !(f.kb > 0));
   const baseOf = u => u.side === "ally" ? B.enemy : B.ally;
   // 땅굴에서 나옴: 아군 최전방(적 기지에 가장 가까운 아군) 바로 뒤
   function emerge(u) {
@@ -109,7 +114,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
   }
   // 강타 조준: 가장 가까운 상대 (없으면 사거리 안의 기지)
   function nearest(u) {
-    const t = foesOf(u).filter(f => dist(u, f) >= -30 && dist(u, f) <= u.def.range).sort((a, b) => dist(u, a) - dist(u, b))[0];
+    const t = foesOf(u).filter(f => dist(u, f) >= BACK && dist(u, f) <= u.def.range).sort((a, b) => dist(u, a) - dist(u, b))[0];
     return t ? t.x : dist(u, baseOf(u)) <= u.def.range ? baseOf(u).x : null;
   }
   // 저격: 사거리 안에서 가장 뒤쪽(자신에게서 가장 먼) 상대. 없으면 사거리 안의 기지
@@ -215,7 +220,8 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     if (ready.length) { B.held = B.held.filter(w => !ready.includes(w)); enqueue(ready, B.time); }
     while (B.queue.length && B.queue[0].t <= B.time) {
       const w = B.queue.shift();
-      addUnit(data.enemies.find(e => e.id === w.enemy), "enemy", w.hpMult, w.atkMult);
+      const def = data.enemies.find(e => e.id === w.enemy), late = !stage.newStats && def.late;   // 새로 설계하지 않은 스테이지는 옛 적 세기 유지
+      addUnit(def, "enemy", (w.hpMult ?? 1) * (late?.hp ?? 1), (w.atkMult ?? 1) * (late?.atk ?? 1));
     }
     for (const u of B.units) {
       if (u.hp <= 0) continue;
@@ -238,6 +244,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
         if ((u.burrow -= dt) <= 0) emerge(u);
         continue;
       }
+      if (u.kb > 0) { u.x = clamp(u.x - u.dir * KB_DIST / KB_TIME * dt); u.kb -= dt; continue; }
       if (stopped) continue;
       if (u.def.burrow) {
         u.burrowCd -= dt;
@@ -261,7 +268,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
       u.cd = Math.max(0, u.cd - dt * rate);
       const foeBase = u.side === "ally" ? B.enemy : B.ally;
       // 사거리 안에 상대가 있으면 멈추고 공격, 없으면 전진
-      const reach = u.def.band || [-30, u.def.range];
+      const reach = u.def.band || [BACK, u.def.range];
       const engaged = [foeBase, ...foesOf(u)].some(t => dist(u, t) >= reach[0] && dist(u, t) <= reach[1]);
       if (engaged) { if (u.cd <= 0) act(u); }
       // far 유닛은 구간보다 가까운 적에게 막히면 전진하지 않음

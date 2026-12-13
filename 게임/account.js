@@ -131,6 +131,19 @@ function withDefaults(base, data) {
   if (from >= 14 && from < 15) data = { ...data, stages: data.stages.map(s => { const b = /^s(\d+)$/.test(s.id) && +s.id.slice(1) > 80 && base.stages.find(x => x.id === s.id); return b ? { ...s, waves: structuredClone(b.waves) } : s; }) };
   // 16 미만: 3~5장 배경과 강림 세기 교체
   if (from < 16) data = { ...data, stages: data.stages.map(s => { const b = /^(s|adv)\d+$/.test(s.id) && base.stages.find(x => x.id === s.id); if (!b) return s; if (b.advent) return { ...s, waves: structuredClone(b.waves), desc: b.desc }; return +s.id.slice(1) > 80 ? { ...s, bg: b.bg } : s; }) };
+  // 17 미만: 줄인 사거리를 게시본에도 적용
+  if (from < 17) {
+    const reach = list => u => { const b = list.find(x => x.id === u.id); return !b ? u : { ...u, range: b.range, ...(b.band ? { band: [...b.band] } : {}), ...(b.active && u.active ? { active: { ...u.active, ...(b.active.at !== undefined ? { at: b.active.at } : {}) } } : {}) }; };
+    data = { ...data, characters: data.characters.map(reach(base.characters)), enemies: data.enemies.map(reach(base.enemies)) };
+  }
+  // 18 미만: 기본 캐릭터 8명·적 6종·1~20번을 새 설계로 (편집기에서 올린 그림·소리는 유지)
+  if (from < 18) {
+    const swap = (list, ids) => u => { const b = ids.includes(u.id) && list.find(x => x.id === u.id); return b ? { ...structuredClone(b), ...(u.image ? { image: u.image } : {}), ...(u.sound ? { sound: u.sound } : {}) } : u; };
+    data = { ...data,
+      characters: data.characters.map(swap(base.characters, ["dudu", "haenyeo", "minchul", "tupac", "camel", "bungeo", "tteok", "doraji"])),
+      enemies: data.enemies.map(swap(base.enemies, ["slime", "rat", "boar", "crow", "golem", "boss"])),
+      stages: data.stages.map(s => { const b = /^(s([1-9]|1\d|20)|adv\d+)$/.test(s.id) && base.stages.find(x => x.id === s.id); return b ? { ...s, ...(b.newStats ? { newStats: true } : {}), baseHp: b.baseHp, desc: b.desc, waves: structuredClone(b.waves) } : s; }) };
+  }
   // 14 미만: 성장 속도·레벨 제한을 새 규칙으로, 2~5장과 지역 탐사의 적 세기도 새 값으로
   if (from < 14) {
     const c = base.config;

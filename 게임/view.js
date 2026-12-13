@@ -103,7 +103,7 @@ const View = (() => {
       const moved = (u.x - s.x) * u.dir;
       if (moved > 0) s.move = .12;
       if (moved < -5) { s.push = .3; parts.push({ type: "puff", x: X(s.x), y: ground - 8, t: .3, max: .3 }); }
-      if (u.cd > s.cd + .05) s.attack = .22;
+      if (u.cd > s.cd + .05) s.attack = s.dur = Math.min(.26, u.interval * .6);
       if (u.hp < s.hp) {
         s.hit = .12;
         if (parts.length < 120) parts.push({ type: "damage", x: X(u.x) + (s.i % 5) * 3 - 6, y: ground - 30, n: Math.round(s.hp - u.hp), t: .55, max: .55 });
@@ -116,14 +116,17 @@ const View = (() => {
       const img = useCustom ? custom : Art.sprite(u.def.sprite, u.def.color);
       const size = Math.round(26 * (u.def.size || 1));
       const stopped = !!u.st.stop, phase = (t + s.i * .13);
-      let dx = 0, dy = 0, squash = 0;
-      if (!stopped) {
-        if (s.attack) dx = u.dir * Math.round(Math.sin((1 - s.attack / .22) * Math.PI) * 5);
+      let dx = 0, dy = 0, squash = 0, pose = null;
+      if (!stopped && !(u.kb > 0)) {
+        const wind = Math.min(.25, u.interval * .4);                       // 다음 공격 직전의 준비 동작
+        if (s.attack) pose = MOTION.pose(u.def, 0, 1 - s.attack / s.dur);
+        else if (u.charge) pose = MOTION.pose(u.def, 1 - u.charge.t / u.charge.max, null);
         else if (s.move) dy = -Math.round(Math.abs(Math.sin(phase * 9)) * 2);
+        else if (u.cd > 0 && u.cd < wind) pose = MOTION.pose(u.def, 1 - u.cd / wind, null);
         else squash = Math.floor(phase * 2.5) % 2;       // 대기: 숨쉬기
       }
       if (s.push) dy = -Math.round(Math.sin(s.push / .3 * Math.PI) * 5);
-      const sx = X(u.x) + dx, sy = ground + 3 + (s.i % 3) * 3 + dy;
+      const sx = X(u.x) + dx, sy = ground + 3 + (s.i % 3) * 3 + dy - (u.kb > 0 ? Math.sin(Math.min(1, u.kb / .77) * Math.PI) * 9 : 0);   // 히트백은 살짝 튀어오름
       Object.assign(s, { sx, sy, img, size });
       if (u.burrow) {   // 땅속: 흙더미만 보임
         const j = Math.floor(t * 12) % 2;
@@ -138,6 +141,13 @@ const View = (() => {
       // 그림은 오른쪽을 보게 그려져 있음. 올린 그림은 뒤집지 않음
       if (!useCustom) g.scale(u.dir, 1);
       if (s.push) g.rotate(-.25);
+      if (pose) {                                        // 공격 모션 (발끝 기준, 회전 베기는 몸 가운데 기준)
+        const f = useCustom ? u.dir : 1;
+        g.translate(Math.round(pose.dx) * f, Math.round(pose.dy));
+        if (pose.turn) { g.translate(0, -size / 2); g.rotate(pose.turn * f); g.translate(0, size / 2); }
+        g.rotate(pose.rot * f);
+        g.scale(pose.kx, pose.ky);
+      }
       const paint = im => g.drawImage(im, -Math.round(size / 2), -size + squash, size, size - squash);
       paint(img);
       if (u.def.sprite === "dj" && !stopped) {   // DJ한선월: 주위를 도는 네온 점 + 머리 위 이퀄라이저

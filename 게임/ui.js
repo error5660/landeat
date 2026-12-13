@@ -436,7 +436,7 @@ function codexMenu() {
     meta: [make("span", "", ally ? e.role : `체력 ${e.hp}`)] })));
   const e = list.find(x => x.id === codexFocus);
   if (!e) return $("#codex-view").replaceChildren();
-  const way = { single: "한 명", area: `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, snipe: `저격 (거리 ${e.band?.join("~")}, 가장 뒤 아군)`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack || "한 명";
+  const way = { single: "한 명", area: e.reachAll ? "범위 (사거리 안 전부)" : `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, snipe: `저격 (거리 ${e.band?.join("~")}, 가장 뒤 아군)`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack || "한 명";
   const reach = ["shell", "far", "snipe"].includes(e.attack) ? e.band.join("~") : e.range;
   const stats = ally
     ? [["등급", e.grade], ["역할", e.role], ["코스트", e.cost], ["체력", e.hp], ["공격력", e.atk], ["공격 방식", way], ["사거리", reach], ["공격 주기", e.interval + "초"], ["이동 속도", e.speed]]
