@@ -97,7 +97,7 @@ function menu() {
   $("#chars").replaceChildren(...sorted("#deck-filter", "#chars", mine).map((c, n) => {
     const i = pick.deck.indexOf(c.id), g = Growth.grown(D, user, c);
     return rowCard(c, n, { on: i >= 0, badge: i >= 0 ? String(i + 1) : "", label: i >= 0 ? `${c.name}, 덱 ${i + 1}번째` : c.name,
-      stats: [["코스트", c.cost, "cost"], ["재사용", Growth.recharge(D, user, c.cooldown) + "초"], ["체력", g.hp], ["공격", g.atk]], click: () => {
+      stats: [["코스트", c.cost, "cost"], ["재사용", c.cooldown + "초"], ["체력", g.hp], ["공격", g.atk]], click: () => {
         if (i >= 0) pick.deck.splice(i, 1);
         else if (pick.deck.length < 8) pick.deck.push(c.id);
         else { Sound.sfx("deny"); return $("#slots").animate([{ transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "none" }], 180); }
@@ -113,7 +113,7 @@ function menu() {
   $("#start").disabled = !pick.deck.length || !pick.stage;
 }
 // ---- 메인 로비: 헤더(레벨·재화), 배너(현재 스테이지), 소식 ----
-const NEWS = ["모든 캐릭터와 적의 공격에 도트 이펙트가 생겼어요", "지역 탐사에 강림 보스 10종이 나타났어요", "3~5장에 새 적과 보스 35종이 나타났어요", "캐릭터 레벨 상한이 스토리 진행에 따라 열려요", "원거리 캐릭터의 공격력과 사거리를 조정했어요"];
+const NEWS = ["지역 탐사에 강림 보스 10종이 나타났어요", "3~5장에 새 적과 보스 35종이 나타났어요", "캐릭터 레벨 상한이 스토리 진행에 따라 열려요", "원거리 캐릭터의 공격력과 사거리를 조정했어요"];
 // 숫자가 바뀌면 세어 올라가며 튐
 function tick(node, to) {
   const from = Number(node.dataset.v);
@@ -276,11 +276,11 @@ function growthMenu() {
   $("#level").replaceChildren(make("b", "", `플레이어 Lv${pl}`), bar(user.playerXp % per, per), make("span", "", `캐릭터 레벨 제한 ${cap}` + (Growth.nextCap(D, user) ? ` (${Growth.nextCap(D, user)[0]}번 깨면 ${Growth.nextCap(D, user)[1]})` : "")));
 
   const mine = D.characters.filter(d => Growth.owned(user, d));
-  const powers = [["max", "지갑 최대치", "coin"], ["regen", "충전 속도", "boost"], ["research", "연구력", "research"]];
+  const powers = [["max", "지갑 최대치", "coin"], ["regen", "충전 속도", "boost"]];
   if (!mine.some(d => d.id === focus) && !powers.some(p => "power:" + p[0] === focus)) focus = mine[0]?.id;
   const pick_ = id => () => { focus = id; menu(); };
   $("#roster").replaceChildren(
-    ...powers.map(([key, name, icon], n) => unitCard({ name, tag: "기지", color: "#ffd54f" }, n, { pic: Art.img(Art.icon(icon)), meta: [make("span", "", `${user.power[key] + (key === "research" ? 1 : 0)}단계`)], on: focus === "power:" + key, click: pick_("power:" + key) })),
+    ...powers.map(([key, name, icon], n) => unitCard({ name, tag: "기지", color: "#ffd54f" }, n, { pic: Art.img(Art.icon(icon)), meta: [make("span", "", `${user.power[key]}단계`)], on: focus === "power:" + key, click: pick_("power:" + key) })),
     ...sorted("#grow-filter", "#roster", mine).map((d, n) => {
       const c = Growth.char(user, d.id), ready = Growth.nextForm(D, user, d.id);
       return unitCard(d, n + 2, { extra: make("span", "umeter", Object.assign(make("i", ""), { style: `width:${Math.min(100, c.lv / cap * 100)}%` })), pic: portrait(Growth.grown(D, user, d)), on: focus === d.id, click: pick_(d.id),
@@ -299,8 +299,8 @@ function growthMenu() {
     const [key, name, icon] = power, p = D.config.power[key], cost = Growth.powerCost(D, user, key), now = user.power[key];
     hero.replaceChildren(
       make("div", "stage-box", Art.img(Art.icon(icon), "px portrait")),
-      make("div", "info", make("h2", "", name), make("p", "", key === "research" ? `${now + 1} / ${p.levels + 1} 단계` : `${now} / ${p.levels} 단계`), bar(now, p.levels),
-        make("p", "", key === "research" ? `모든 아군 재생산 -${(p.add * now).toFixed(1)}초${cost === null ? "" : ` → -${(p.add * (now + 1)).toFixed(1)}초`} (최소 ${p.min}초)` : `전투 ${name} +${p.add * now}${cost === null ? "" : ` → +${p.add * (now + 1)}`}`)),
+      make("div", "info", make("h2", "", name), make("p", "", `${now} / ${p.levels} 단계`), bar(now, p.levels),
+        make("p", "", `전투 ${name} +${p.add * now}${cost === null ? "" : ` → +${p.add * (now + 1)}`}`)),
       make("div", "buys", buy("파워업", cost === null ? "최대" : `경험치 ${cost}`, cost === null || user.xp < cost, () => upgrade(() => Growth.powerUp(D, user, key), "POWER UP!"))));
     return;
   }
@@ -436,7 +436,7 @@ function codexMenu() {
     meta: [make("span", "", ally ? e.role : `체력 ${e.hp}`)] })));
   const e = list.find(x => x.id === codexFocus);
   if (!e) return $("#codex-view").replaceChildren();
-  const way = { single: "한 명", area: e.reachAll ? "범위 (사거리 안 전부)" : `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, snipe: `저격 (거리 ${e.band?.join("~")}, 가장 뒤 아군)`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack || "한 명";
+  const way = { single: "한 명", area: `범위 (반경 ${e.splash})`, far: `원거리 구간 ${e.band?.join("~")}`, snipe: `저격 (거리 ${e.band?.join("~")}, 가장 뒤 아군)`, shell: `포격 (반경 ${e.splash}, 거리 ${e.band?.join("~")})` }[e.attack] || e.attack || "한 명";
   const reach = ["shell", "far", "snipe"].includes(e.attack) ? e.band.join("~") : e.range;
   const stats = ally
     ? [["등급", e.grade], ["역할", e.role], ["코스트", e.cost], ["체력", e.hp], ["공격력", e.atk], ["공격 방식", way], ["사거리", reach], ["공격 주기", e.interval + "초"], ["이동 속도", e.speed]]
@@ -527,8 +527,8 @@ function sceneFrame(now) {
 }
 function start() {
   saveDeck();
+  PFX.prepare(pick.deck);
   B = createBattle(Growth.battleData(D, user, pick.deck), pick.stage, pick.deck, pick.skill, Growth.playerLevel(D, user));
-  PFX.prepare([...pick.deck, ...B.stage.waves.map(w => w.enemy), ...D.enemies.filter(e => e.split).map(e => e.split.into)]);
   paused = false; money = null;
   const seen = localStorage.getItem("tips");
   if (seen === "again" || (!seen && !Object.keys(user.clears).length)) { paused = true; showTip(0); } else showTip(-1);
@@ -718,7 +718,6 @@ async function save(job) {
     while (pending.length) { await pending[0](); pending.shift(); }
     $("#saved").textContent = "저장됨";
   } catch (e) {
-    if (e.message === "kicked") { saving = false; return kicked(); }
     console.error(e);
     $("#saved").replaceChildren("저장 실패 ");
     el($("#saved"), "다시 저장", () => save());
@@ -727,18 +726,6 @@ async function save(job) {
 }
 addEventListener("beforeunload", e => { if (pending.length) e.preventDefault(); });
 
-// 다른 기기(탭)가 접속하면 이 화면은 멈춤. 다시 접속하면 이쪽이 최신 기기가 됨
-function kicked() {
-  pending.length = 0;
-  document.querySelectorAll("dialog[open]").forEach(d => d.close());
-  screen("다른 기기에서 접속했어요. 여기서 계속하려면 다시 접속해 주세요", "retry");
-}
-async function checkSession() {
-  if (!account || $("#menu").hidden && $("#battle").hidden) return;
-  if (!await account.alive().catch(() => true)) kicked();
-}
-setInterval(checkSession, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) checkSession(); });
 function screen(message, show) {
   $("#gate").hidden = false; $("#menu").hidden = true; $("#battle").hidden = true; B = null;
   $("#msg").textContent = message;
@@ -771,10 +758,8 @@ async function signedIn(u) {
     // 새 보안 규칙을 아직 게시하지 않았으면 기본 데이터로 진행
     const game = await account.loadGame().catch(e => { if (e.code !== "permission-denied") throw e; });
     if (game) await useData(game, account.loadAsset);
-    let data = await account.load();
+    const data = await account.load();
     if (data) {
-      await account.claim();         // 자리를 차지한 뒤 다시 읽어야 다른 기기의 마지막 저장까지 들어옴
-      data = await account.load();
       // 재화 필드가 없는 예전 계정은 증감 저장 전에 현재 값을 먼저 기록
       const full = Growth.state(data), missing = CUR.filter(k => data[k] === undefined);
       if (typeof data.mats !== "object") missing.push("mats");   // 숫자였던 재료는 5종 형태로 먼저 저장
@@ -816,7 +801,7 @@ $("#reset-go").onclick = async e => {
   pending.length = 0;
   while (saving) await new Promise(r => setTimeout(r, 50));   // 진행 중인 저장이 끝난 뒤 덮어씀
   try { await account.reset(data, resets); }
-  catch (err) { if (err.message === "kicked") return kicked(); console.error(err); $("#reset-text").textContent = "초기화하지 못했습니다: " + (err.code || err.message); return; }
+  catch (err) { console.error(err); $("#reset-text").textContent = "초기화하지 못했습니다: " + (err.code || err.message); return; }
   $("#reset-dialog").close();
   enter({ ...data, resets });
 };

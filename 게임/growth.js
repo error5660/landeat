@@ -12,7 +12,7 @@ const Growth = (() => {
   // 저장 문서에 없는 값은 기본값 (4단계 이전 계정 포함)
   const state = u => ({ xp: u.xp || 0, gems: u.gems ?? 300, mats: mats(u.mats), playerXp: u.playerXp || 0,
     quest: structuredClone(u.quest || {}), coupons: [...(u.coupons || [])],
-    chars: structuredClone(u.chars || {}), power: { max: 0, regen: 0, research: 0, ...u.power } });
+    chars: structuredClone(u.chars || {}), power: { max: 0, regen: 0, ...u.power } });
   // 쿠폰은 계정당 한 번. shortcut: 코드가 브라우저에 공개됨, 아무나 받으면 안 되는 보상이면 서버 확인이 필요
   const COUPONS = { "박주형베타테스트": 2000 };
   function redeem(u, code) {
@@ -99,17 +99,12 @@ const Growth = (() => {
   }
   // 전투에 넘길 데이터: 캐릭터 성장 + 지갑 영구 파워업
   const combos = (D, deck) => (D.config.combos || []).filter(c => c.chars.every(id => deck.includes(id)));
-  // 연구력을 반영한 재생산 시간
-  function recharge(D, u, cooldown) {
-    const r = D.config.power.research;
-    return r ? Math.round(Math.max(Math.min(r.min, cooldown), cooldown - r.add * u.power.research) * 100) / 100 : cooldown;
-  }
   function battleData(D, u, deck = []) {
     const w = D.config.wallet, p = D.config.power, on = combos(D, deck);
     const times = type => on.filter(c => c.type === type).reduce((m, c) => m * c.v, 1);
     const boost = c => !on.length ? c : { ...c, hp: Math.round(c.hp * times("hp")), atk: Math.round(c.atk * times("atk")), speed: c.speed * times("speed"), cooldown: c.cooldown * times("cooldown") };
     const money = on.filter(c => c.type === "money").reduce((a, c) => a + c.v, 0);
-    return { ...D, characters: D.characters.map(c => boost({ ...grown(D, u, c), cooldown: recharge(D, u, c.cooldown) })),
+    return { ...D, characters: D.characters.map(c => boost(grown(D, u, c))),
       config: { ...D.config, wallet: { ...w, start: w.start + money, max: w.max + p.max.add * u.power.max, regen: w.regen + p.regen.add * u.power.regen } } };
   }
   const levelCost = (D, lv) => D.config.growth.cost + D.config.growth.costPerLevel * (lv - 1);
@@ -176,6 +171,6 @@ const Growth = (() => {
     }).map(c => c.id);
     return got;
   }
-  return { MATS, matOf, canPay, state, redeem, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, nextCap, clampLevels, mult, grown, battleData, combos, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, recharge, reward };
+  return { MATS, matOf, canPay, state, redeem, owned, pull, activeSeries, seriesOn, pool, exchange, char, playerLevel, levelCap, nextCap, clampLevels, mult, grown, battleData, combos, levelCost, levelUp, usePlus, nextForm, evolve, powerCost, powerUp, reward };
 })();
 if (typeof module !== "undefined") module.exports = Growth;

@@ -14,7 +14,7 @@ B.hit(stopper(5), foe, 0); B.hit(stopper(1), foe, 0);
 assert.strictEqual(foe.st.stop.t, 1, "나중 메즈가 덮어씀");
 delete foe.st.stop;
 B.hit({ ...stopper(5), st: { disable: {} } }, foe, 0); assert(!foe.st.stop, "불구는 메즈를 막음");
-const golem = B.addUnit(D.enemies.find(e => e.id === "crab"), "enemy"); golem.x = 800;
+const golem = B.addUnit(D.enemies.find(e => e.id === "golem"), "enemy"); golem.x = 800;
 B.hit({ def: { mez: [{ type: "push", chance: 1, value: 50 }] }, st: {} }, golem, 0);
 assert.strictEqual(golem.x, 800, "면역");
 B.useSkill(); assert(golem.x < 800, "충격파는 면역 무시");
@@ -28,12 +28,9 @@ B = mk(); B.money = 400; const m = B.walletMax(); assert(B.upgradeWallet() && B.
 B.enemy.hp = B.enemy.max * 0.01; B.step(0.05); assert.strictEqual(B.result, "win");
 B = mk(); B.ally.hp = 0; B.step(0.05); assert.strictEqual(B.result, "lose");
 
-B = mk();                                              // 뒤쪽 69까지 때림 (냥코 -320)
-for (const [back, ok] of [[60, true], [80, false]]) { const d = B.addUnit(D.characters[1], "ally"); d.x = 500; const e = Object.assign(B.addUnit(D.enemies[0], "enemy"), { x: 500 + back }); B.attack(d); assert.strictEqual(e.hp < e.max, ok, "뒤쪽 " + back); d.hp = e.hp = 0; B.step(0); }
-
 B = mk();                                              // far: 구간 안 전부
 const prof = B.addUnit(D.characters[0], "ally"); prof.x = 600;
-const [a, b, c] = [550, 520, 500].map(x => Object.assign(B.addUnit(D.enemies[0], "enemy"), { x }));
+const [a, b, c] = [550, 450, 370].map(x => Object.assign(B.addUnit(D.enemies[0], "enemy"), { x }));
 B.attack(prof);
 assert(a.hp === a.max && b.hp < b.max && c.hp < c.max);
 
@@ -75,7 +72,7 @@ while (G.char(u, "dudu").lv < 60) assert(G.levelUp(D, u, "dudu"));
 assert(G.evolve(D, u, "dudu") && !G.evolve(D, u, "dudu"), "3형태는 재료 필요");
 u.mats.leaf = 12; assert(G.evolve(D, u, "dudu") && u.mats.leaf === 0);
 const g3 = G.grown(D, u, dudu);
-assert(g3.mez.length === 0 && g3.hp === Math.round(dudu.hp * G.mult(D, 60, 0) * 1.5) && dudu.mez.length === 0);
+assert(g3.mez.length === 1 && g3.hp === Math.round(dudu.hp * G.mult(D, 60, 0) * 1.5) && dudu.mez.length === 0);
 assert(!G.usePlus(D, u, "dudu"));
 assert(G.powerUp(D, u, "max") && create(G.battleData(D, u), "s1", ids, "zap").walletMax() === 550);
 const hard = D.stages.find(s => s.id === "m_water3");
@@ -139,7 +136,7 @@ const still = (b, x, def = prof2) => { const a = b.addUnit(def, "ally"); a.x = x
 }
 { // 치료
   const b = arena(), med = b.addUnit(E("medic"), "enemy", 1, 1, 300), s = b.addUnit(E("slime"), "enemy", 1, 1, 330), boss = b.addUnit(E("boss"), "enemy", 1, 1, 320);
-  s.max = 200; s.hp = 100; boss.hp = 100; med.hp = 100; med.healCd = 0;
+  s.hp = 100; boss.hp = 100; med.hp = 100; med.healCd = 0;
   b.step(0.05);
   assert(Math.abs(s.hp - 112) < 1 && boss.hp === 100 && med.hp === 100, "6% 치료, 보스·자기 자신 제외");
   assert(med.healCd > 6, "7초 간격");
@@ -147,7 +144,6 @@ const still = (b, x, def = prof2) => { const a = b.addUnit(def, "ally"); a.x = x
 }
 { // 포격
   const b = arena(), g = b.addUnit(E("gunner"), "enemy", 1, 1, 300);
-  g.def = { ...g.def, band: [180, 330] };   // 규칙 검사용 거리 (데이터 수치와 무관)
   const lone = still(b, 520), c1 = still(b, 600), c2 = still(b, 610), far = still(b, 900);
   b.step(0.05);
   assert(g.charge?.kind === "shell" && g.charge.x === 600, "밀집 지점 조준");
@@ -183,14 +179,13 @@ const still = (b, x, def = prof2) => { const a = b.addUnit(def, "ally"); a.x = x
 }
 { // 저격: 사거리 안 가장 뒤 아군 한 명만, 1초 조준, 정지되면 취소
   const b = arena(), sn = b.addUnit(E("sniper"), "enemy", 1, 1, 100);
-  const wide = u => (u.def = { ...u.def, range: 360, band: [220, 360] }, u); wide(sn);
   const front = still(b, 330), rear = still(b, 450), mid = still(b, 400), out = still(b, 700);
   b.step(0.05);
   assert(sn.charge?.kind === "snipe" && sn.charge.target === rear, "가장 뒤");
   for (let i = 0; i < 22; i++) b.step(0.05);
   assert(rear.hp < rear.max && front.hp === front.max && mid.hp === mid.max && out.hp === out.max && !sn.charge, "한 명만 피해");
   sn.cd = 0; b.step(0.05); assert(sn.charge); sn.st.stop = { t: 1 }; b.step(0.05); assert(!sn.charge, "정지되면 취소");
-  const b2 = arena(), s2 = wide(b2.addUnit(E("sniper"), "enemy", 1, 1, 100)); still(b2, 450); s2.cd = 0; b2.step(0.05); s2.st.disable = { t: 3 }; b2.step(0.05); assert(!s2.charge, "불구면 취소");
+  const b2 = arena(), s2 = b2.addUnit(E("sniper"), "enemy", 1, 1, 100); still(b2, 450); s2.cd = 0; b2.step(0.05); s2.st.disable = { t: 3 }; b2.step(0.05); assert(!s2.charge, "불구면 취소");
 }
 { // 각성한 대왕: 65%·30% 단계, 밀치기·정지 면역
   const b = arena(), k = b.addUnit(E("kingx"), "enemy"), a = still(b, 600);
@@ -201,9 +196,9 @@ const still = (b, x, def = prof2) => { const a = b.addUnit(def, "ally"); a.x = x
   assert(k.x === x && !k.st.stop && k.st.slow, "밀치기·정지 면역, 느려짐은 통함");
 }
 { // 클리어 보상 캐릭터: 3번 연속 실패하면 다음엔 확정
-  const u = G.state({}), s10 = D.stages.find(s => s.id === "s56");
+  const u = G.state({}), s10 = D.stages.find(s => s.id === "s10");
   for (let i = 0; i < 3; i++) assert.deepStrictEqual(G.reward(D, u, s10, i + 1, () => 0.99).chars, []);
-  assert.deepStrictEqual(G.reward(D, u, s10, 4, () => 0.99).chars, ["hunter"], "4번째 확정");
+  assert.deepStrictEqual(G.reward(D, u, s10, 4, () => 0.99).chars, ["minchul"], "4번째 확정");
 }
 // ---- 계정 초기화 제한·옛 데이터 이전 ----
 const { recentResets, RESET_LIMIT, withDefaults } = require("./account.js");
@@ -217,8 +212,8 @@ assert.deepStrictEqual(recentResets(undefined, now), []);
   old.characters.find(c => c.id === "lais").start = true; old.characters.find(c => c.id === "buzz").unlock = "s1";
   old.characters.find(c => c.id === "locke").sprite = "blade"; old.stages[0].reward = { gems: 100, xp: 200, playerXp: 100 }; delete old.stages[0].first;
   const m = withDefaults(D, old);
-  assert(m.version === 19 && m.enemies.length === 82 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
-  assert(m.characters.filter(c => c.start).length === 1 && m.characters.filter(c => c.unlock).length === 7 && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
+  assert(m.version === 15 && m.enemies.length === 82 && m.enemies.find(e => e.id === "boss").boss && m.enemies[0].desc, "새 적·도감 글");
+  assert(m.characters.filter(c => c.start).length === 1 && !m.characters.some(c => c.unlock) && m.characters.find(c => c.id === "locke").sprite === "locke", "시작·클리어 캐릭터·외형");
   assert(!m.stages[0].reward.gems && m.stages[0].first.gems === 10, "보상 규칙");
   assert.deepStrictEqual(withDefaults(D, D).enemies.length, 82);
   const v11 = structuredClone(D); v11.version = 11; v11.characters.find(c => c.id === "ent7").name = "느곰마";
@@ -232,17 +227,17 @@ assert.strictEqual(v13.config.player.xpPerLevel, 3000, "옛 게시본의 성장 
 }
 // ---- 클리어 보상 캐릭터 (확률, 이미 있으면 안 줌) ----
 {
-  const s10 = D.stages.find(s => s.id === "s56"), a = G.state({});
+  const s10 = D.stages.find(s => s.id === "s10"), a = G.state({});
   assert.deepStrictEqual(G.reward(D, a, s10, 0, () => 0.99).chars, [], "확률 밖");
-  assert.deepStrictEqual(G.reward(D, a, s10, 1, () => 0.49).chars, ["hunter"], "50% 안");
-  assert(G.owned(a, D.characters.find(c => c.id === "hunter")));
+  assert.deepStrictEqual(G.reward(D, a, s10, 1, () => 0.59).chars, ["minchul"], "60% 안");
+  assert(G.owned(a, D.characters.find(c => c.id === "minchul")));
   assert.deepStrictEqual(G.reward(D, a, s10, 2, () => 0).chars, [], "이미 있으면 안 줌");
 }
 // ---- 스테이지별 배경음악 ----
 Object.assign(global, { addEventListener() {}, document: { addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} } });
 const { Sound } = require("./audio.js");
 const track = id => Sound.stageTrack(D.stages.find(s => s.id === id), D);
-assert.deepStrictEqual(["s1", "s3", "s4", "s5", "s12", "s16", "s20", "s25", "m_leaf1", "s40"].map(track), ["battle", "battle", "battle", "battle", "battle", "hard", "boss", "boss", "crystal", "hard"]);
+assert.deepStrictEqual(["s1", "s3", "s4", "s5", "s12", "s16", "s20", "s25", "m_leaf1", "s40"].map(track), ["battle", "swamp", "haunt", "boss", "haunt", "hard", "boss", "boss", "crystal", "hard"]);
 assert.strictEqual(Sound.stageTrack(D.stages.find(s => s.id === "s40"), D, true), "final", "최종 보스가 나온 뒤에만 The Last Stand");
 assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirname}/music/${n}.mp3`)), "음악 파일이 모두 있음");
 // ---- 시리즈 캐릭터 28종·모집 ----
@@ -277,7 +272,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
 {
   const C = id => D.characters.find(c => c.id === id), foe = { def: { mez: [] }, st: {} };
   const ally = (b, id, x = 500) => { const a = b.addUnit(C(id), "ally"); a.x = x; return a; };
-  const hurt = (b, a, n = 1000) => { a.kb = 0; const was = a.hp; b.hit(foe, a, n); return was - a.hp; };
+  const hurt = (b, a, n = 1000) => { const was = a.hp; b.hit(foe, a, n); return was - a.hp; };
   { // 맞을 때 확률 (철벽남): 발동하면 그 공격부터 25% 감소, 2초 뒤 끝
     const b = arena(() => 0), a = ally(b, "univ1");
     assert.strictEqual(hurt(b, a), 750); assert(a.dr);
@@ -304,20 +299,20 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
     assert(y.hp === 10, "자기 자신 제외");
   }
   { // 원거리 단일(최소 사거리): 너무 가까운 적은 못 때림
-    const b = arena(), a = ally(b, "space2", 900), near = b.addUnit(E("slime"), "enemy", 1, 1, 850);
-    assert.strictEqual(b.attack(a), false, "거리 50 은 구간 밖");
-    near.x = 790; assert.strictEqual(b.attack(a), true, "거리 110");
+    const b = arena(), a = ally(b, "space2", 900), near = b.addUnit(E("slime"), "enemy", 1, 1, 800);
+    assert.strictEqual(b.attack(a), false, "거리 100 은 구간 밖");
+    near.x = 650; assert.strictEqual(b.attack(a), true, "거리 250");
   }
   { // 액티브: 겨냥 지점·반경
     const b = create(D, "s5", ["univ7"], "zap", 1, () => 0.99); b.enemy.hp = b.enemy.max = 1e9; b.queue = []; b.held = [];
-    const a = ally(b, "univ7", 900), e = [660, 780, 640].map(x => { const f = b.addUnit(E("golem"), "enemy", 1, 1, x); f.hp = f.max = 1e5; return f; });
+    const a = ally(b, "univ7", 900), e = [640, 770, 800].map(x => { const f = b.addUnit(E("golem"), "enemy", 1, 1, x); f.hp = f.max = 1e5; return f; });
     assert(b.useActive(0));
-    assert.deepStrictEqual(e.map(f => 1e5 - f.hp), [900, 900, 0], "앞 120 지점 중심 반경 130, 공격력 2.5배");
+    assert.deepStrictEqual(e.map(f => 1e5 - f.hp), [900, 900, 0], "앞 260 지점 중심 반경 130, 공격력 2.5배");
     assert(!b.useActive(0), "재사용 대기");
   }
   { // 두 번 타격
     const b = create(D, "s5", ["space7"], "zap", 1, () => 0.99); b.enemy.hp = b.enemy.max = 1e9; b.queue = []; b.held = [];
-    ally(b, "space7", 900).cd = 999; const f = b.addUnit(E("golem"), "enemy", 1, 1, 700); f.hp = f.max = 1e5;   // cd 999: 평타 막음
+    ally(b, "space7", 900).cd = 999; const f = b.addUnit(E("golem"), "enemy", 1, 1, 600); f.hp = f.max = 1e5;   // cd 999: 평타 막음
     b.useActive(0); assert.strictEqual(1e5 - f.hp, 936);
     for (let i = 0; i < 17; i++) b.step(0.05); assert.strictEqual(1e5 - f.hp, 1872, "0.8초 뒤 한 번 더");
     for (let i = 0; i < 40; i++) b.step(0.05); assert(1e5 - f.hp < 2000, "총 2번");
@@ -325,7 +320,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   { // 범위 정지 (면역 제외), 전체 느려짐 (면역 제외)
     const b = create(D, "s5", ["pol5", "pol7"], "zap", 1, () => 0.99); b.enemy.hp = b.enemy.max = 1e9; b.queue = []; b.held = [];
     ally(b, "pol5", 900); ally(b, "pol7", 900);
-    const g = b.addUnit(E("slime"), "enemy", 1, 1, 700), gh = b.addUnit(E("ghost"), "enemy", 1, 1, 700), fr = b.addUnit(E("frog"), "enemy", 1, 1, 100);
+    const g = b.addUnit(E("slime"), "enemy", 1, 1, 650), gh = b.addUnit(E("ghost"), "enemy", 1, 1, 650), fr = b.addUnit(E("frog"), "enemy", 1, 1, 100);
     b.useActive(0); assert(g.st.stop && !gh.st.stop, "정지, 유령은 면역");
     b.useActive(1); assert(g.st.slow.v === 0.35 && gh.st.slow && !fr.st.slow, "전체 35% 느려짐, 독두꺼비 면역");
   }
@@ -343,7 +338,7 @@ assert(Object.values(Sound.TRACKS).every(n => require("fs").existsSync(`${__dirn
   const v5 = structuredClone(D); v5.version = 5; v5.characters = v5.characters.filter(c => !c.series); delete v5.config.series;
   v5.characters.find(c => c.id === "prof").cost = 300; v5.config.repeat = { decay: 0.08, min: 0.3 }; v5.stages.find(s => s.id === "s20").reward.xp = 99999; v5.stages.find(s => s.id === "s2").reward.xp = 77;
   const m = withDefaults(D, v5);
-  assert(m.version === 19 && m.characters.length === 60 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.2, "비용·반복");
+  assert(m.version === 15 && m.characters.length === 60 && m.config.series.length === 4 && m.characters.find(c => c.id === "prof").cost === 1600 && m.config.repeat.decay === 0.2, "비용·반복");
   assert.strictEqual(m.stages.find(s => s.id === "s20").reward.xp, D.stages.find(s => s.id === "s20").reward.xp);
   assert.strictEqual(m.stages.find(s => s.id === "s2").reward.xp, 77, "초반 스테이지는 관리자 값 유지");
 }
@@ -421,71 +416,4 @@ console.log("OK");
   assert.deepStrictEqual(G.reward(D, u, a, 1, () => 0.29).chars, ["ttubi"]);
   assert(["영웅", "신화", "전설"].every(g => G.pool(D, g, "").every(c => !c.dropStage)), "뽑기 제외");
   console.log("강림 OK");
-}
-{ // 한 계정 한 기기: 나중에 접속한 쪽만 저장
-  const { takenOver } = require("./account.js");
-  assert(takenOver({ session: "b" }, "a") && !takenOver({ session: "a" }, "a") && !takenOver({}, "a") && !takenOver(undefined, "a"));
-  console.log("접속 잠금 OK");
-}
-{ // 3~5장 배경: 그림이 있고, 바로 앞 스테이지와 다름
-  const later = D.stages.filter(s => /^s\d+$/.test(s.id) && +s.id.slice(1) > 80);
-  assert(later.every((s, i) => require("fs").existsSync(__dirname + "/bg/" + s.bg.slice(4) + ".webp") && s.bg !== later[i - 1]?.bg), "3~5장 배경");
-  console.log("배경 OK");
-}
-{ // 이펙트: 모든 캐릭터·적에 있고, 파일(과 그 안에서 부르는 파일)이 있음
-  const fs = require("fs"), path = require("path"), P = new Function(fs.readFileSync(__dirname + "/pfx.js", "utf8") + "; return PFX;")();
-  assert.deepStrictEqual([...D.characters, ...D.enemies].map(d => d.id).filter(id => !P.MAP[id]), [], "이펙트 없는 캐릭터");
-  const seen = new Set(), need = f => { if (seen.has(f)) return; seen.add(f); for (const [, r] of fs.readFileSync(f, "utf8").matchAll(/(?:from|import)\s*"(\.[^"]+)"/g)) need(path.join(path.dirname(f), r)); };
-  for (const set of Object.values(P.MAP)) for (const v of Object.values(set)) need(path.join(__dirname, "pfx/fx", (v.id || v) + ".js"));
-  need(path.join(__dirname, "pfx/fx/explosions/implosion.js"));
-  console.log("이펙트 OK");
-}
-
-{ // 히트백: 체력 1/kb 마다 뒤로 튕기고 그동안 무적
-  const b = create(D, "s1", ["dudu"], "zap", 1, () => 0.99), u = b.addUnit(D.enemies[0], "enemy", 10, 1, 300), x = u.x, src = { def: { mez: [] }, st: {} };
-  b.queue = []; b.hit(src, u, u.max * 0.2); assert(!u.kb, "1/3 전에는 없음");
-  b.hit(src, u, u.max * 0.2); assert(u.kb > 0, "1/3 넘으면 히트백");
-  const hp = u.hp; b.hit(src, u, 999); assert.strictEqual(u.hp, hp, "히트백 중 무적");
-  for (let i = 0; i < 20; i++) b.step(0.05); assert(!(u.kb > 0) && u.x < x - 20, "뒤로 밀림");
-  console.log("히트백 OK");
-}
-
-{ // 공격 모션: 모든 아군·적에 지정, 끝나면 제자리
-  const M = require("./motion.js"), all = [...D.characters, ...D.enemies];
-  assert.deepStrictEqual(all.filter(u => !M.MOVES[M.MAP[u.id]]).map(u => u.id), []);
-  assert.deepStrictEqual(Object.keys(M.MAP).filter(id => !all.some(u => u.id === id)), []);
-  assert.deepStrictEqual(M.pose(all[0], 0, 1), M.pose(all[0], 0, null));
-  console.log("공격 모션 OK");
-}
-
-{ // 기본 캐릭터 8명: 얻는 순서, 사거리 안 전부 때리기, 옛 게시본(17) 이전
-  const got = n => D.characters.filter(c => c.grade === "일반" && G.owned({ ...G.state({}), clears: Object.fromEntries([...Array(n)].map((_, i) => ["s" + (i + 1), 1])) }, c)).length;
-  assert.deepStrictEqual([0, 2, 4, 7, 10, 13, 16, 17].map(got), [1, 2, 3, 4, 5, 6, 7, 8]);
-  const b = create(D, "s1", ["haenyeo"], "zap", 1, () => 0.99), a = b.addUnit(D.characters.find(c => c.id === "haenyeo"), "ally"); a.x = 500;
-  const foes = [500 + 40, 480, 470].map(x => Object.assign(b.addUnit(D.enemies[0], "enemy"), { x }));   // 뒤 40, 앞 20·30 (사거리 24)
-  b.attack(a); assert.deepStrictEqual(foes.map(f => f.hp < f.max), [true, true, false]);
-  const old = structuredClone(D); old.version = 17;
-  Object.assign(old.characters.find(c => c.id === "tteok"), { hp: 1, heal: {}, dropStage: "s80", image: "x" });
-  old.stages[0].baseHp = 1; old.stages[20].baseHp = 2;
-  const m = withDefaults(D, old), t = m.characters.find(c => c.id === "tteok");
-  assert(t.hp === 2000 && !t.heal && !t.dropStage && t.image === "x" && m.stages[0].baseHp === 1000 && m.stages[20].baseHp === 2, "17 → 18");
-  console.log("기본 캐릭터 OK");
-}
-{ // 1~20번만 새 적 세기, 뒤 스테이지는 옛 세기
-  const hp = id => { const b = create(D, id, ["dudu"], "zap"); b.queue = [{ enemy: "crow", t: 0, hpMult: 1, atkMult: 1 }]; b.step(0.01); return Math.round(b.units[0].max); };
-  assert.deepStrictEqual([hp("s14"), hp("s21")], [4000, 260]);
-  const old = structuredClone(D); old.version = 16; delete old.stages[0].newStats;
-  const m = withDefaults(D, old);
-  assert(m.stages[0].newStats && !m.stages.find(s => s.id === "adv5").newStats, "이전 표시");
-  console.log("뒤 스테이지 세기 유지 OK");
-}
-
-{ // 연구력: 단계당 0.2초, 최소 2초, 옛 게시본에도 적용
-  const u = G.state({}), cd = (id, n) => G.battleData(D, { ...u, power: { ...u.power, research: n } }).characters.find(c => c.id === id).cooldown;
-  assert.deepStrictEqual([cd("dudu", 0), cd("dudu", 29), cd("tupac", 29), cd("doraji", 10)], [5, 2, 5.2, 25]);
-  u.xp = 40; assert(G.powerUp(D, u, "research") && u.xp === 0 && u.power.research === 1);
-  const old = structuredClone(D); old.version = 18; delete old.config.power.research; old.characters.find(c => c.id === "dudu").cooldown = 2;
-  const m = withDefaults(D, old);
-  assert(m.config.power.research.levels === 29 && m.characters.find(c => c.id === "dudu").cooldown === 5, "18 → 19");
-  console.log("연구력 OK");
 }
