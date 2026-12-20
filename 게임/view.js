@@ -103,7 +103,7 @@ const View = (() => {
       const moved = (u.x - s.x) * u.dir;
       if (moved > 0) s.move = .12;
       if (moved < -5) { s.push = .3; parts.push({ type: "puff", x: X(s.x), y: ground - 8, t: .3, max: .3 }); }
-      if (u.cd > s.cd + .05) s.attack = .22;
+      if (u.cd > s.cd + .05) { s.attack = .22; if ((s.kind ||= motionOf(u.def)) === "slam") for (let n = -1; n <= 1; n += 2) parts.push({ type: "dust", x: X(u.x) + n * 10, y: ground + 3, t: .3, max: .3 }); }
       if (u.hp < s.hp) {
         s.hit = .12;
         if (parts.length < 120) parts.push({ type: "damage", x: X(u.x) + (s.i % 5) * 3 - 6, y: ground - 30, n: Math.round(s.hp - u.hp), t: .55, max: .55 });
@@ -116,9 +116,24 @@ const View = (() => {
       const img = useCustom ? custom : Art.sprite(u.def.sprite, u.def.color);
       const size = Math.round(26 * (u.def.size || 1));
       const stopped = !!u.st.stop, phase = (t + s.i * .13);
-      let dx = 0, dy = 0, squash = 0;
+      let dx = 0, dy = 0, squash = 0, rot = 0, glow = false;
+      s.kind ||= motionOf(u.def);
       if (!stopped) {
-        if (s.attack) dx = u.dir * Math.round(Math.sin((1 - s.attack / .22) * Math.PI) * 5);
+        // 공격 모션: 선딜(준비) → 타격 → 후딜(자세 회복). 종류마다 몸짓이 다름
+        const c = u.charge, p = u.wind > 0 && u.windMax ? 1 - u.wind / u.windMax : c ? 1 - c.t / c.max : -1, e = p * p, d = u.dir;
+        if (p >= 0) {
+          glow = p > .72;
+          if (s.kind === "melee") { dx = -d * Math.round(e * 5); rot = -e * .22; squash = Math.round(e * 2); }                  // 몸을 젖히며 웅크림
+          else if (s.kind === "slam") { dy = -Math.round(Math.sin(p * Math.PI / 2) * 7); rot = -e * .1; squash = -Math.round(e * 2); }   // 뛰어올라 위로 늘어남
+          else if (s.kind === "recoil") { dx = -d * Math.round(e * 3); rot = -e * .12; squash = Math.round(e); }                // 겨냥하며 살짝 뒤로
+          else dy = -Math.round(e * 3);                                                                                          // 지원: 떠오름
+        } else if (s.attack) {
+          const k = Math.sin((1 - s.attack / .22) * Math.PI);
+          if (s.kind === "melee") { dx = d * Math.round(k * 9); rot = k * .25; }                                                  // 앞으로 찌르듯 돌진
+          else if (s.kind === "slam") { dy = Math.round(k * 2); squash = Math.round(k * 3); }                                     // 내리찍고 납작
+          else if (s.kind === "recoil") { dx = -d * Math.round(k * 4); rot = -k * .1; }                                           // 발사 반동
+          else dy = -Math.round(k * 2);
+        } else if (u.rest > 0) rot = -.04 * Math.min(1, u.rest / .3);                                                             // 후딜: 숨 고르며 자세 회복
         else if (s.move) dy = -Math.round(Math.abs(Math.sin(phase * 9)) * 2);
         else squash = Math.floor(phase * 2.5) % 2;       // 대기: 숨쉬기
       }
@@ -137,7 +152,7 @@ const View = (() => {
       g.translate(sx, sy);
       // 그림은 오른쪽을 보게 그려져 있음. 올린 그림은 뒤집지 않음
       if (!useCustom) g.scale(u.dir, 1);
-      if (s.push) g.rotate(-.25);
+      if (s.push) g.rotate(-.25); else if (rot) g.rotate(rot);
       const paint = im => g.drawImage(im, -Math.round(size / 2), -size + squash, size, size - squash);
       paint(img);
       if (u.def.sprite === "dj" && !stopped) {   // DJ한선월: 주위를 도는 네온 점 + 머리 위 이퀄라이저
@@ -145,6 +160,7 @@ const View = (() => {
         for (let n = 0; n < 4; n++) { const a = phase * 3 + n * 1.57; g.fillStyle = neon[n]; g.fillRect(Math.round(Math.cos(a) * size * .55) - 1, Math.round(-size * .55 + Math.sin(a) * size * .28) - 1, 2, 2); }
         for (let n = 0; n < 5; n++) { const h = 2 + Math.round(Math.abs(Math.sin(phase * 7 + n)) * 5); g.fillStyle = neon[n % 4]; g.fillRect(-7 + n * 3, -size - 1 - h, 2, h); }
       }
+      if (glow && Math.floor(t * 16) % 2) paint(Art.tint(img, "#ffffff55"));   // 타격 직전 번쩍임
       if (stopped) paint(Art.tint(img, "#90caf988"));
       if (s.hit > .06) paint(Art.tint(img, "#ffffffcc"));
       if (u.phase >= 1 && Math.floor(t * 4) % 2) paint(Art.tint(img, "#ff174466"));   // 폭주: 붉게 깜빡임
@@ -167,6 +183,7 @@ const View = (() => {
     // 공격 이펙트: battle.fx 를 처음 본 순간 도트 효과로 바꿈
     for (const f of B.fx) if (!fxSeen.has(f)) {
       PFX.fire(f, X(f.from), X(f.to), ground);
+      if (f.kind === "wind") continue;                                     // 선딜 시작 신호: 이펙트만
       if (f.kind === "boom") { Sound.sfx("boom"); shake = .4; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
       if (f.kind === "march") { parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
       if (f.kind === "phase") { shake = .7; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .5, max: .5 }); continue; }
@@ -211,6 +228,14 @@ const View = (() => {
       p.t -= dt;
     }
     PFX.render(g, w, h, dt);
+  }
+
+  // 몸짓 종류: melee 돌진 · slam 내리찍기(범위·보스·강타) · recoil 원거리 반동 · support 치료·지원
+  function motionOf(d) {
+    if (d.heal || /지원|회복/.test(d.role || "")) return "support";
+    if (d.attack === "shell" || d.attack === "snipe" || d.range > 130) return "recoil";
+    if (d.boss || d.smash || d.attack === "area" && d.range <= 100 || d.fore >= 1.2) return "slam";
+    return "melee";
   }
 
   return { draw };

@@ -187,7 +187,7 @@ if (typeof document !== "undefined") {
       field(u, "unlock", "이 스테이지를 처음 깨면 획득 (지금은 쓰지 않음)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]),
       field(u, "dropStage", "클리어하면 얻을 수 있음 (스테이지)", "text", [["", "없음"], ...D.stages.map(s => [s.id, s.name])]), field(u, "dropChance", "얻을 확률 (0.6 = 60%, 아직 없을 때만)"), field(u, "dropPity", "연속 실패 몇 번째 뒤 확정 (0이면 없음)"),
       field(u, "cost", "생산 비용"), field(u, "cooldown", "재생산 대기(초)"));
-    const battle = group("전투 능력", field(u, "hp", "체력"), field(u, "atk", "공격력"), field(u, "speed", "이동 속도"), field(u, "interval", "공격 주기(초, 작을수록 빠름)"),
+    const battle = group("전투 능력", field(u, "hp", "체력"), field(u, "atk", "공격력"), field(u, "speed", "이동 속도"), field(u, "interval", "공격 주기(초, 작을수록 빠름)"), field(u, "fore", "선딜(초, 공격 시작~타격)"), field(u, "back", "후딜(초, 타격 뒤 제자리)"),
       field(u, "range", "사거리"), field(u, "attack", "공격 방식", "text", [["single", "한 명"], ["area", "대상 주변 범위"], ["far", "원거리 구간 전부"], ...(isEnemy ? [["shell", "포격 (아군 밀집 지점)"], ["snipe", "저격 (가장 뒤 아군)"]] : [])]));
     if (u.attack === "area" || u.attack === "shell") battle.append(field(u, "splash", "범위 반경"));
     if (u.attack === "far" || u.attack === "shell" || u.attack === "snipe") { u.band ||= [100, u.range]; battle.append(field(u.band, 0, "구간 시작 거리"), field(u.band, 1, "구간 끝 거리")); }

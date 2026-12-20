@@ -26,7 +26,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     const u = { def, side, dir: side === "ally" ? -1 : 1, x: x ?? (side === "ally" ? C.field - 20 : 20),
       hp: def.hp * hpMult, max: def.hp * hpMult, atk: def.atk * atkMult, atkMult, interval: def.interval, cd: 0, st: {}, buff: null, phase: 0, dr: null, guardCd: def.guard?.every || 0, lastUsed: false,
       shield: (def.shield?.hp || 0) * hpMult, shieldMax: (def.shield?.hp || 0) * hpMult, marchCd: def.march?.every || 0,
-      atkCount: 0, burrow: 0, burrowCd: def.burrow?.every || 0, healCd: def.heal?.every || 0, charge: null };
+      atkCount: 0, burrow: 0, burrowCd: def.burrow?.every || 0, healCd: def.heal?.every || 0, charge: null, wind: 0, rest: 0 };
     B.units.push(u);
     return u;
   }
@@ -119,6 +119,13 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     return t || (dist(u, base) >= lo && dist(u, base) <= hi ? base : null);
   }
   const smashOf = u => u.smash || u.def.smash;
+  // 선딜(공격 시작~타격)·후딜(타격 후 제자리). 공격 주기(interval)는 선딜 포함이라 선딜+후딜이 주기보다 길지 않으면 초당 피해는 그대로
+  const foreOf = u => Math.min(u.def.fore ?? 0, u.interval * 0.9);
+  const backOf = u => u.def.back ?? 0;
+  function strike(u) {
+    u.wind = 0;
+    if (attack(u)) { u.cd = u.interval - foreOf(u); u.atkCount++; u.rest = backOf(u); }   // 선딜 동안 상대가 사라졌으면 헛스윙: 바로 다시 찾음
+  }
   function act(u) {
     const d = u.def;
     if (d.attack === "snipe") { const t = rearmost(u); if (t) u.charge = { kind: "snipe", target: t, x: t.x, t: d.snipe.delay, max: d.snipe.delay, r: 0 }; return; }
@@ -129,11 +136,12 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
       if (x !== null) { u.charge = { kind: "smash", x, t: sm.delay, max: sm.delay, r: sm.radius }; u.atkCount = 0; }
       return;
     }
-    if (attack(u)) { u.cd = u.interval; u.atkCount++; }
+    if (foreOf(u) > 0) { u.wind = u.windMax = foreOf(u); B.fx.push({ kind: "wind", from: u.x, to: u.x, t: u.wind, by: u.def.id, side: u.side, dir: u.dir }); return; }
+    if (attack(u)) { u.cd = u.interval; u.atkCount++; u.rest = backOf(u); }
   }
   function release(u) {
     const c = u.charge, s = smashOf(u), base = baseOf(u);
-    u.charge = null; u.cd = u.interval;
+    u.charge = null; u.cd = u.interval; u.rest = backOf(u);
     if (c.kind === "snipe") {                           // 조준한 한 명만 맞음 (그 사이 죽었으면 불발)
       const t = c.target;
       if (t.hp > 0 && !t.burrow) { const dmg = damage(u); if (t === base) base.hp -= dmg; else hit(u, t, dmg); B.fx.push({ from: u.x, to: t.x, t: 0.15, color: "#ff5252" }); }
@@ -238,7 +246,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
         if ((u.burrow -= dt) <= 0) emerge(u);
         continue;
       }
-      if (stopped) continue;
+      if (stopped) { u.wind = u.rest = 0; continue; }
       if (u.def.burrow) {
         u.burrowCd -= dt;
         if (u.burrowCd <= 0 && !u.st.disable && allies().length) { u.burrow = u.def.burrow.time; continue; }
@@ -259,6 +267,8 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
       if (u.charge) { if ((u.charge.t -= dt) <= 0) release(u); continue; }   // 조준·준비 중에는 제자리
       const boost = u.side === "ally" && B.boost > 0 ? skill.power : 1, rate = boost * (u.buff ? u.buff.rate : 1);
       u.cd = Math.max(0, u.cd - dt * rate);
+      if (u.rest > 0) { u.rest -= dt; continue; }                          // 후딜: 제자리
+      if (u.wind > 0) { if ((u.wind -= dt * rate) <= 0) strike(u); continue; }   // 선딜: 제자리, 끝나는 순간 때림
       const foeBase = u.side === "ally" ? B.enemy : B.ally;
       // 사거리 안에 상대가 있으면 멈추고 공격, 없으면 전진
       const reach = u.def.band || [-30, u.def.range];

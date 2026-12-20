@@ -149,7 +149,7 @@ const still = (b, x, def = prof2) => { const a = b.addUnit(def, "ally"); a.x = x
   assert(g.charge?.kind === "shell" && g.charge.x === 600, "밀집 지점 조준");
   for (let i = 0; i < 25; i++) b.step(0.05);
   assert(c1.hp < c1.max && c2.hp < c2.max && lone.hp === lone.max && far.hp === far.max && !g.charge, "범위 안 아군만 피해");
-  g.cd = 0; b.step(0.05); assert(g.charge); g.st.stop = { t: 1 }; b.step(0.05);
+  g.cd = 0; g.rest = 0; b.step(0.05); assert(g.charge); g.st.stop = { t: 1 }; b.step(0.05);
   assert(!g.charge, "조준 중 정지되면 취소");
 }
 { // 공성강타
@@ -184,7 +184,7 @@ const still = (b, x, def = prof2) => { const a = b.addUnit(def, "ally"); a.x = x
   assert(sn.charge?.kind === "snipe" && sn.charge.target === rear, "가장 뒤");
   for (let i = 0; i < 22; i++) b.step(0.05);
   assert(rear.hp < rear.max && front.hp === front.max && mid.hp === mid.max && out.hp === out.max && !sn.charge, "한 명만 피해");
-  sn.cd = 0; b.step(0.05); assert(sn.charge); sn.st.stop = { t: 1 }; b.step(0.05); assert(!sn.charge, "정지되면 취소");
+  sn.cd = 0; sn.rest = 0; b.step(0.05); assert(sn.charge); sn.st.stop = { t: 1 }; b.step(0.05); assert(!sn.charge, "정지되면 취소");
   const b2 = arena(), s2 = b2.addUnit(E("sniper"), "enemy", 1, 1, 100); still(b2, 450); s2.cd = 0; b2.step(0.05); s2.st.disable = { t: 3 }; b2.step(0.05); assert(!s2.charge, "불구면 취소");
 }
 { // 각성한 대왕: 65%·30% 단계, 밀치기·정지 면역
@@ -417,3 +417,19 @@ console.log("OK");
   assert(["영웅", "신화", "전설"].every(g => G.pool(D, g, "").every(c => !c.dropStage)), "뽑기 제외");
   console.log("강림 OK");
 }
+
+{ // 선딜·후딜: 선딜 동안 제자리, 끝나는 순간 때림, 주기는 그대로, 옛 게시본은 기본값으로 채움
+  const dude = { ...D.characters[1], fore: 0.4, back: 0.3, interval: 1.2, range: 30, attack: "single", mez: [] }, B2 = create({ ...D, characters: [dude] }, "s1", [dude.id], "shock", 1, () => 0);
+  const a = B2.addUnit(dude, "ally"), e = B2.addUnit({ ...D.enemies[0], hp: 1e6, atk: 0, speed: 0 }, "enemy"); a.x = 500; e.x = 480;
+  B2.step(0.05); assert(a.wind > 0 && e.hp === e.max, "선딜 중에는 아직 안 때림");
+  for (let i = 0; i < 9; i++) B2.step(0.05);
+  assert(e.hp < e.max && a.rest > 0, "선딜이 끝나면 때리고 후딜에 들어감");
+  const hp = e.hp, x = a.x; B2.step(0.05); assert(e.hp === hp && a.x === x, "후딜 동안 제자리");
+  const t0 = B2.time; let hits = 0, last = e.hp, at = []; while (B2.time - t0 < 6) { B2.step(0.05); if (e.hp < last) { at.push(B2.time); last = e.hp; } }
+  assert(Math.abs((at[at.length - 1] - at[0]) / (at.length - 1) - 1.2) < 0.06, "타격 간격은 공격 주기 그대로");
+  const all = D.characters.concat(D.enemies); all.forEach(c => assert((c.fore ?? 0) + (c.back ?? 0) <= c.interval * 0.9 + 1e-9, c.id + " 선딜+후딜이 주기를 넘음"));
+  assert(all.every(c => c.attack === "snipe" || c.attack === "shell" ? c.back > 0 : c.fore > 0 && c.back > 0), "모두 선딜·후딜 설정");
+  const old = structuredClone(D); old.version = 15; old.characters.forEach(c => { delete c.fore; delete c.back; });
+  assert.strictEqual(withDefaults(D, old).characters[1].fore, D.characters[1].fore, "옛 게시본에 선딜 채움");
+}
+console.log("선딜·후딜 OK");

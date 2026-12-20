@@ -131,6 +131,8 @@ function withDefaults(base, data) {
   const art = (key, list) => list.map(x => ({ [key]: base.characters.concat(base.enemies, base.stages).find(y => y.id === x.id)?.[key], ...x }));
   const out = { ...base, ...data, config: { ...base.config, ...data.config } };
   out.stages = dropTwins(base, out.stages);
-  return { ...out, characters: art("sprite", out.characters), enemies: art("sprite", out.enemies), stages: art("bg", out.stages) };
+  // 선딜·후딜이 생기기 전에 게시한 데이터는 같은 id 의 기본값을 사용 (게시본에 직접 적은 값이 있으면 그대로)
+  const timing = (list, from) => list.map(x => { const b = from.find(y => y.id === x.id); return b ? { ...(b.fore !== undefined && { fore: b.fore }), ...(b.back !== undefined && { back: b.back }), ...x } : x; });
+  return { ...out, characters: timing(art("sprite", out.characters), base.characters), enemies: timing(art("sprite", out.enemies), base.enemies), stages: art("bg", out.stages) };
 }
 if (typeof module !== "undefined") module.exports = { isOpen, NICK_RE, RESET_LIMIT, recentResets, migrate, withDefaults };
