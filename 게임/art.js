@@ -303,8 +303,8 @@ const Art = (() => {
   };
   // 그림 파일 배경 (게임/bg). gy = 그림에서 땅(발 닿는 곳)의 높이 비율, zoom = 1보다 작을수록 멀리서 본 듯 작게 (남는 위쪽은 하늘색으로 채움)
   const PHOTO = {
-    meadow: ["잔디 들판", .81, .85], street: ["도시 거리", .83, .85], marsh: ["안개 늪", .85, .9], manor: ["달밤 저택", .9, .7], fort: ["성벽 요새", .895, .7],
-    crystal: ["수정 동굴", .92, .85], factory: ["밤의 공장", .88, .75], desert: ["사막", .857, .9], moon: ["달 기지", .77, .8], temple: ["벚꽃 궁궐", .835, .7],
+    meadow: ["잔디 들판", .85, .85], street: ["도시 거리", .85, .85], marsh: ["안개 늪", .85, .85], manor: ["달밤 저택", .85, .85], fort: ["성벽 요새", .85, .85],
+    crystal: ["수정 동굴", .85, .85], factory: ["밤의 공장", .85, .85], desert: ["사막", .85, .85], moon: ["달 기지", .85, .85], temple: ["벚꽃 궁궐", .85, .85],
     school: ["학교 운동장", .85, .85], beach: ["여름 해변", .85, .85], sunset: ["석양 해안", .85, .85], autumn: ["단풍 산길", .85, .85], sakura: ["벚꽃 강변", .85, .85],
     snow: ["설산", .85, .85], aurora: ["오로라 설원", .85, .85], blizzard: ["눈보라 고개", .85, .85], volcano: ["화산 지대", .85, .85], nightdesert: ["사막 달밤", .85, .85],
     sandstorm: ["모래 폭풍", .85, .85], jungle: ["반딧불 정글", .85, .85], bamboo: ["대나무 숲", .85, .85], grave: ["한밤의 묘지", .85, .85], festival: ["야시장 축제", .85, .85],
@@ -312,6 +312,8 @@ const Art = (() => {
     ashtown: ["잿빛 마을", .85, .85], mine: ["깊은 광산", .85, .85], deadwood: ["마른 숲", .85, .85], skyisle: ["구름 바다", .85, .85], skytemple: ["천공 신전", .85, .85], storm: ["번개 평원", .85, .85], lavacastle: ["용암 왕국", .85, .85], icepalace: ["얼음 궁전", .85, .85], void: ["공허의 틈", .85, .85]
   };
   for (const [k, [name, gy, zoom]] of Object.entries(PHOTO)) BACKGROUNDS["img_" + k] = { name, img: `bg/${k}.webp`, gy, zoom, tone: "#5a6a8a" };
+  // 코드로 그리던 배경 6종도 그림 파일로 교체 (키는 그대로)
+  for (const k of ["yard", "alley", "swamp", "house", "castle", "cave"]) BACKGROUNDS[k] = { name: BACKGROUNDS[k].name, img: `bg/${k}.webp`, gy: .85, zoom: .85, tone: "#5a6a8a" };
   const pics = {};
   let notify = null, timer = 0;
   function picture(src) {

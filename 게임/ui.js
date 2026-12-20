@@ -527,7 +527,8 @@ function sceneFrame(now) {
 }
 function start() {
   saveDeck();
-  PFX.prepare(pick.deck);
+  const foes = [...new Set((D.stages.find(s => s.id === pick.stage)?.waves || []).map(w => w.enemy))];   // 이 스테이지 적의 이펙트도 미리 불러옴
+  PFX.prepare([...pick.deck, ...foes, ...foes.map(id => D.enemies.find(e => e.id === id)?.split?.into).filter(Boolean)]);
   B = createBattle(Growth.battleData(D, user, pick.deck), pick.stage, pick.deck, pick.skill, Growth.playerLevel(D, user));
   paused = false; money = null;
   const seen = localStorage.getItem("tips");

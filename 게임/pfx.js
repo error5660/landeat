@@ -72,6 +72,59 @@ const PFX = (() => {
     bungeo:   { hit: ["ice/snowflake-burst", "ice/freeze"] },
     camel:    { hit: ["impacts/heavy-landing", "explosions/dirt-explosion"] },
     tteok:    { heal: ["holy/heal", "pickups/heart-pickup"] },
+    // ---- 적 (일반은 한 겹, 보스는 준비·두 겹) ----
+    slime: { hit: "impacts/blunt-hit" }, rat: { hit: "impacts/hit-spark" }, crow: { hit: "melee/claw-swipe" }, boar: { hit: "impacts/heavy-landing" },
+    frog: { charge: "critters/frog", hit: "nature/acid-splash" }, golem: { hit: "impacts/ground-slam" }, ghost: { hit: "shadow/soul-drain" },
+    witch: { charge: "arcane/spell-charge", hit: "shadow/curse" }, jammer: { hit: "scifi/glitch" },
+    boss: { charge: "status/rage", hit: ["impacts/ground-slam", "impacts/crit-hit"] },
+    twin: { hit: "impacts/blunt-hit" }, twinling: { hit: "impacts/hit-spark" }, mole: { hit: "explosions/dirt-explosion" },
+    medic: { heal: "holy/heal" }, gunner: { charge: "projectiles/flare", hit: "explosions/small-explosion" },
+    ram: { charge: "status/rage", hit: ["impacts/ground-slam", "explosions/dirt-explosion"] },
+    shieldbearer: { hit: "impacts/blunt-hit" }, flagger: { hit: "melee/thrust" }, sniper: { charge: "scifi/scanner", hit: "impacts/crit-hit" },
+    kingx: { charge: "status/rage", hit: ["impacts/ground-slam", "shadow/dark-explosion"] },
+    crab: { hit: "melee/claw-swipe" }, jelly: { hit: "lightning/zap-hit" },
+    kraken: { charge: "water/whirlpool", hit: ["water/wave-crash", "impacts/ground-slam"] },
+    monkey: { hit: "melee/claw-swipe" }, shaman: { heal: "nature/healing-bloom", hit: "nature/spore-burst" },
+    flytrap: { charge: "nature/leaf-storm", hit: ["nature/vine-whip", "nature/thorns"] }, sprout: { hit: "nature/vine-whip" },
+    yeti: { hit: "impacts/heavy-landing" }, snowman: { hit: "ice/snowflake-burst" }, snowball: { hit: "ice/ice-shatter" },
+    frost: { charge: "ice/ice-crystal", hit: ["ice/ice-spikes", "ice/frost-nova"] },
+    scorpion: { hit: "melee/thrust" }, mummy: { hit: "melee/claw-swipe" },
+    pharaoh: { charge: "arcane/rune-circle", hit: ["holy/smite", "shadow/curse"] },
+    rabbit: { hit: "impacts/hit-spark" }, ufo: { charge: "scifi/laser-grid", hit: "lightning/lightning-strike" },
+    eclipse: { charge: "shadow/eclipse", hit: ["shadow/dark-explosion", "shadow/void-orb"] },
+    toadking: { charge: "critters/frog", hit: ["water/splash", "impacts/ground-slam"] },
+    jarlord: { charge: "status/rage", hit: ["impacts/ground-slam", "explosions/dirt-explosion"] },
+    tractor: { charge: "scifi/jetpack", hit: ["impacts/heavy-landing", "explosions/small-explosion"] },
+    goblinlord: { charge: "status/rage", hit: ["melee/hammer-smash", "impacts/ground-slam"] },
+    magpiequeen: { charge: "lightning/storm-cloud", hit: ["lightning/lightning-strike", "critters/bird"] },
+    imugi: { charge: "water/whirlpool", hit: ["water/geyser", "water/wave-crash"] },
+    blacktiger: { charge: "status/rage", hit: ["melee/claw-swipe", "impacts/crit-hit"] },
+    ferryman: { charge: "shadow/necro-skulls", hit: ["shadow/grasping-hands", "shadow/soul-drain"] },
+    darkhaetae: { charge: "shadow/shadow-flames", hit: ["shadow/dark-explosion", "impacts/ground-slam"] },
+    gumiho: { charge: "fire/spirit-flame", hit: ["fire/spirit-flame", "status/charmed"] },
+    cinderdog: { hit: "fire/fireball" }, ashknight: { hit: "melee/sword-slash" }, scarecrow: { hit: "fire/fireball" },
+    digger: { hit: "explosions/dirt-explosion" }, lantern: { hit: "fire/spirit-flame" }, vulture: { hit: "melee/claw-swipe" },
+    drummer: { hit: "scifi/emp-blast" }, harpy: { hit: "melee/claw-swipe" }, cloudling: { hit: "lightning/zap-hit" },
+    gryphon: { hit: "melee/claw-swipe" }, priest: { heal: "holy/heal", hit: "shadow/curse" }, spark: { hit: "lightning/zap-hit" },
+    ballista: { charge: "projectiles/flare", hit: "explosions/dirt-explosion" }, imp: { hit: "fire/fireball" },
+    magmaman: { hit: "impacts/ground-slam" }, wraith: { hit: "ice/ice-shatter" },
+    icearcher: { charge: "ice/ice-lance", hit: ["ice/ice-lance", "impacts/crit-hit"] },
+    voidblob: { hit: "shadow/void-orb" }, voidmite: { hit: "impacts/hit-spark" }, reaper: { hit: "melee/scythe-reap" },
+    gatelord: { charge: "status/rage", hit: ["impacts/ground-slam", "impacts/heavy-landing"] },
+    wormking: { charge: "status/rage", hit: ["impacts/ground-slam", "nature/earth-spike"] },
+    elderwood: { charge: "nature/leaf-storm", hit: ["nature/earth-spike", "nature/thorns"] },
+    whiteknight: { charge: "status/rage", hit: ["melee/double-slash", "ice/ice-shatter"] },
+    ashlord: { charge: "fire/fire-ring", hit: ["fire/flame-pillar", "shadow/dark-explosion"] },
+    skywhale: { charge: "water/whirlpool", hit: ["water/wave-crash", "nature/tornado"] },
+    highpriest: { charge: "arcane/magic-circle-cast", heal: "holy/heal-aoe", hit: ["shadow/curse", "shadow/dark-explosion"] },
+    thunderbeast: { charge: "lightning/charge-up", hit: ["lightning/lightning-strike", "lightning/chain-lightning"] },
+    starcolossus: { charge: "projectiles/flare", hit: ["explosions/dirt-explosion", "nature/quake"] },
+    skydragon: { charge: "fire/fire-breath", hit: ["fire/fireball", "lightning/lightning-strike"] },
+    lavaking: { charge: "fire/fire-ring", hit: ["fire/meteor", "impacts/ground-slam"] },
+    icequeen: { charge: "ice/frost-breath", hit: ["ice/blizzard-vortex", "ice/frost-nova"] },
+    voideye: { charge: "shadow/void-orb", hit: ["shadow/black-hole", "shadow/eclipse"] },
+    leviathan: { charge: "water/whirlpool", hit: ["water/geyser", "water/wave-crash"] },
+    voidemperor: { charge: "shadow/eclipse", hit: ["shadow/dark-explosion", "shadow/black-hole"] },
   };
   // 항목 하나 또는 여러 개 → 배열. t = 원하는 길이(초): 한 번 도는 이펙트는 그 길이에 맞게 빠르게, 반복형은 그 시간 뒤에 끝냄
   const norm = v => (v === undefined ? [] : [].concat(v)).map(x => typeof x === "string" ? { id: x } : x);
@@ -94,7 +147,7 @@ const PFX = (() => {
   }
   // 전투 효과 하나(f)가 처음 나타났을 때: x1 = 공격자, x2 = 맞은 곳 (화면 좌표). kind "wind" = 선딜 시작 (f.t = 선딜 길이)
   function fire(f, x1, x2, ground) {
-    if (f.side !== "ally" || !f.by) return;
+    if (!f.by) return;
     const set = MAP[f.by]; if (!set) return;
     const flip = (f.dir ?? -1) < 0;   // 이펙트는 오른쪽이 기본: 왼쪽으로 가는 아군은 뒤집음
     if (f.kind === "wind") { for (const s of norm(set.charge)) spawn(s, x1, ground + 4, flip, Math.max(.4, f.t)); return; }

@@ -126,14 +126,15 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     u.wind = 0;
     if (attack(u)) { u.cd = u.interval - foreOf(u); u.atkCount++; u.rest = backOf(u); }   // 선딜 동안 상대가 사라졌으면 헛스윙: 바로 다시 찾음
   }
+  const windFx = (u, t) => B.fx.push({ kind: "wind", from: u.x, to: u.x, t, by: u.def.id, side: u.side, dir: u.dir });
   function act(u) {
     const d = u.def;
-    if (d.attack === "snipe") { const t = rearmost(u); if (t) u.charge = { kind: "snipe", target: t, x: t.x, t: d.snipe.delay, max: d.snipe.delay, r: 0 }; return; }
-    if (d.attack === "shell") { const x = aim(u); if (x !== null) u.charge = { kind: "shell", x, t: d.shell.delay, max: d.shell.delay, r: d.splash }; return; }
+    if (d.attack === "snipe") { const t = rearmost(u); if (t) { u.charge = { kind: "snipe", target: t, x: t.x, t: d.snipe.delay, max: d.snipe.delay, r: 0 }; windFx(u, d.snipe.delay); } return; }
+    if (d.attack === "shell") { const x = aim(u); if (x !== null) { u.charge = { kind: "shell", x, t: d.shell.delay, max: d.shell.delay, r: d.splash }; windFx(u, d.shell.delay); } return; }
     const sm = smashOf(u);
     if (sm && u.atkCount >= sm.every) {
       const x = nearest(u);
-      if (x !== null) { u.charge = { kind: "smash", x, t: sm.delay, max: sm.delay, r: sm.radius }; u.atkCount = 0; }
+      if (x !== null) { u.charge = { kind: "smash", x, t: sm.delay, max: sm.delay, r: sm.radius }; u.atkCount = 0; windFx(u, sm.delay); }
       return;
     }
     if (foreOf(u) > 0) { u.wind = u.windMax = foreOf(u); B.fx.push({ kind: "wind", from: u.x, to: u.x, t: u.wind, by: u.def.id, side: u.side, dir: u.dir }); return; }
@@ -144,14 +145,14 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     u.charge = null; u.cd = u.interval; u.rest = backOf(u);
     if (c.kind === "snipe") {                           // 조준한 한 명만 맞음 (그 사이 죽었으면 불발)
       const t = c.target;
-      if (t.hp > 0 && !t.burrow) { const dmg = damage(u); if (t === base) base.hp -= dmg; else hit(u, t, dmg); B.fx.push({ from: u.x, to: t.x, t: 0.15, color: "#ff5252" }); }
+      if (t.hp > 0 && !t.burrow) { const dmg = damage(u); if (t === base) base.hp -= dmg; else hit(u, t, dmg); B.fx.push({ from: u.x, to: t.x, t: 0.15, color: "#ff5252", by: u.def.id, side: u.side, dir: u.dir }); }
       return;
     }
     const foes = foesOf(u).filter(f => Math.abs(f.x - c.x) <= c.r);
     const dmg = damage(u) * (c.kind === "smash" ? s.mult : 1);
     for (const f of foes) { hit(u, f, dmg); if (c.kind === "smash" && !(f.def.immune || []).includes("push")) push(f, s.push); }
     if (Math.abs(base.x - c.x) <= c.r) base.hp -= dmg;
-    B.fx.push({ kind: "boom", x: c.x, r: c.r, from: c.x, to: c.x, t: 0.4, color: u.def.color });
+    B.fx.push({ kind: "boom", x: c.x, r: c.r, from: c.x, to: c.x, t: 0.4, color: u.def.color, by: u.def.id, side: u.side, dir: u.dir });
   }
 
   B.walletMax = walletMax; B.upCost = upCost; B.addUnit = addUnit; B.hit = hit; B.attack = attack;
