@@ -2,7 +2,8 @@
 // 캐릭터마다 어울리는 이펙트를 MAP 에서 고름. hit = 맞은 곳, muzzle = 쏘는 곳, heal = 치료받은 곳.
 // 항목: "분류/이름" 또는 { id, speed(재생 배속), life(반복형 이펙트를 몇 초 뒤 끝낼지), opts }
 const PFX = (() => {
-  const K = 1.25;                 // 이펙트는 캐릭터 도트보다 2배 곱게 그려서 반으로 줄여 얹음 (원본 크기 그대로면 캐릭터(26칸)보다 훨씬 커서)
+  const ONE = 34;              // 한 명만 때리는 공격의 이펙트 폭(화면 도트). 캐릭터가 26칸
+  const TEXT = new Set(["explosions/cartoon-pow", "scifi/scanner"]);   // 글자가 있는 이펙트는 뒤집지 않음
   const MAX = 24;              // 동시에 그리는 이펙트 상한
   const TEAL = ["#0b3d3a", "#1b7f79", "#33c9b8", "#9bf5e6", "#ffffff"];
   const MAP = {
@@ -128,7 +129,7 @@ const PFX = (() => {
   };
   // 항목 하나 또는 여러 개 → 배열. t = 원하는 길이(초): 한 번 도는 이펙트는 그 길이에 맞게 빠르게, 반복형은 그 시간 뒤에 끝냄
   const norm = v => (v === undefined ? [] : [].concat(v)).map(x => typeof x === "string" ? { id: x } : x);
-  let core = null, frame = null, off = null, octx = null, img = null, live = [];
+  let core = null, live = [];
   const mods = {};
   const coreReady = import("./pfx/core/index.js").then(m => core = m).catch(() => {});
 
@@ -138,40 +139,42 @@ const PFX = (() => {
       if (!mods[s.id]) mods[s.id] = import(`./pfx/fx/${s.id}.js`).then(m => mods[s.id] = m).catch(() => mods[s.id] = null);
     }
   }
-  function spawn(s, x, y, flip, t = .9) {
+  function spawn(s, x, y, flip, width = ONE, t = .9) {
     const m = mods[s.id];
     if (!core || !m || m instanceof Promise || live.length >= MAX) return;
     const loop = !!m.meta?.loop, dur = m.meta?.duration || 1, want = s.t ?? t;
     const speed = s.speed ?? (loop ? 1 : Math.min(4.5, Math.max(1, dur / want)));
-    live.push({ fx: core.createFx(m, { x: x * K, y: y * K, flip, seed: (x * 7 + live.length) | 0, ...s.opts }), speed, life: s.life ?? (loop ? want : 0), age: 0 });
+    const [w, h] = m.meta?.size || [128, 128], [ox, oy] = m.meta?.origin || [w / 2, h * .75];
+    // 그림은 캔버스의 7할쯤을 채움 → 그 폭이 공격 범위(width)가 되게 줄임. 키 큰 이펙트는 높이도 제한
+    const scale = Math.min(.8, width / (w * .7), Math.max(70, width) / h);
+    const off = document.createElement("canvas"); off.width = w; off.height = h;
+    const octx = off.getContext("2d");
+    live.push({ fx: core.createFx(m, { x: ox, y: oy, flip: flip && !TEXT.has(s.id), seed: (x * 7 + live.length) | 0, ...s.opts }), frame: core.createFrame(w, h), off, octx, img: octx.createImageData(w, h),
+      x: x - ox * scale, y: y - oy * scale, w: w * scale, h: h * scale, speed, life: s.life ?? (loop ? want : 0), age: 0 });
   }
-  // 전투 효과 하나(f)가 처음 나타났을 때: x1 = 공격자, x2 = 맞은 곳 (화면 좌표). kind "wind" = 선딜 시작 (f.t = 선딜 길이)
-  function fire(f, x1, x2, ground) {
+  // 전투 효과 하나(f)가 처음 나타났을 때: x1 = 공격자, x2 = 맞은 곳 (화면 좌표), r = 범위 공격의 반지름(화면 좌표). kind "wind" = 선딜 시작 (f.t = 선딜 길이)
+  function fire(f, x1, x2, ground, r = 0) {
     if (!f.by) return;
     const set = MAP[f.by]; if (!set) return;
     const flip = (f.dir ?? -1) < 0;   // 이펙트는 오른쪽이 기본: 왼쪽으로 가는 아군은 뒤집음
-    if (f.kind === "wind") { for (const s of norm(set.charge)) spawn(s, x1, ground + 4, flip, Math.max(.4, f.t)); return; }
+    if (f.kind === "wind") { for (const s of norm(set.charge)) spawn(s, x1, ground + 4, flip, ONE, Math.max(.4, f.t)); return; }
     if (f.kind === "heal") { for (const s of norm(set.heal)) spawn(s, x2, ground + 4, false); return; }
-    for (const s of norm(set.muzzle)) spawn(s, x1 + (f.dir ?? -1) * 10, ground - 12, flip);
-    for (const s of norm(set.hit)) spawn(s, x2, ground + 4, flip);
+    for (const s of norm(set.muzzle)) spawn(s, x1 + (f.dir ?? -1) * 10, ground - 12, flip, 24);
+    for (const s of norm(set.hit)) spawn(s, x2, ground + 4, flip, r ? r * 2 : ONE);
   }
   function render(g, w, h, dt) {
     if (!live.length || !core) return;
-    const fw = Math.ceil(w * K), fh = Math.ceil(h * K);
-    if (!frame || frame.w !== fw || frame.h !== fh) {
-      frame = core.createFrame(fw, fh); off = document.createElement("canvas"); off.width = fw; off.height = fh;
-      octx = off.getContext("2d"); img = octx.createImageData(fw, fh);
-    }
-    core.clearFrame(frame);
+    g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
     for (const e of live) {
       e.age += dt; e.fx.update(dt * e.speed);
       if (e.life && e.age >= e.life) e.fx.stop();
-      e.fx.draw(frame);
+      core.clearFrame(e.frame); e.fx.draw(e.frame);
+      core.composite(e.frame, e.img.data, null);
+      e.octx.putImageData(e.img, 0, 0);
+      g.drawImage(e.off, e.x, e.y, e.w, e.h);
     }
+    g.restore();
     live = live.filter(e => !e.fx.done());
-    core.composite(frame, img.data, null);
-    octx.putImageData(img, 0, 0);
-    g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(off, 0, 0, w, h); g.restore();
   }
   function clear() { live = []; }
   return { MAP, prepare, fire, render, clear, ready: coreReady, count: () => live.length, loaded: id => mods[id] && !(mods[id] instanceof Promise) };

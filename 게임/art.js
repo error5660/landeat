@@ -3,7 +3,7 @@
 const Art = (() => {
   const OUT = "#0b111c";
   const cache = {};
-  function canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+  function canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d", { willReadFrequently: true }); return c; }   // toDataURL 이 빠르게
 
   // 도형: [x,y,w,h,색]. 얼굴 방향은 오른쪽(+x) 기준. "m"=몸 색(데이터의 color)
   const eyes = (x, y, gap = 4) => [[x, y, 1, 2, OUT], [x + gap, y, 1, 2, OUT]];
@@ -510,9 +510,10 @@ const Art = (() => {
   }
 
   // 캔버스를 <img> 로 (카드·버튼용)
+  const urls = new WeakMap();   // toDataURL 은 느려서 그림마다 한 번만
   function img(source, className = "px") {
     const n = new Image();
-    n.src = source.toDataURL(); n.className = className; n.alt = "";
+    n.src = urls.get(source) || urls.set(source, source.toDataURL()).get(source); n.className = className; n.alt = "";
     return n;
   }
 

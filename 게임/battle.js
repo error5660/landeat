@@ -76,7 +76,7 @@ function createBattle(data, stageId, deckIds, skillId, playerLevel = 1, rand = M
     const dmg = damage(u);
     hits.forEach(f => hit(u, f, dmg));
     if (hitBase) base.hp -= dmg;
-    B.fx.push({ from: u.x, to: cx, t: 0.15, color: u.def.color, sound: u.def.sound, by: u.def.id, side: u.side, dir: u.dir });
+    B.fx.push({ from: u.x, to: cx, r: u.def.attack === "area" ? u.def.splash : 0, t: 0.15, color: u.def.color, sound: u.def.sound, by: u.def.id, side: u.side, dir: u.dir });
     return true;
   }
 

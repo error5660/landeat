@@ -101,6 +101,7 @@ export function composite(f, out, bg = null, lightK = 1) {
   const n = f.w * f.h, C = f.color, L = f.light, flat = typeof bg === "number";
   for (let i = 0; i < n; i++) {
     const c = C[i], l = L[i] & 0xffffff;
+    if (!c && !l && bg === null) { out[i * 4 + 3] = 0; continue; }
     let r, g, b, a;
     const ca = c >>> 24;
     if (ca === 255) {

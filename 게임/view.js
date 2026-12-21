@@ -182,7 +182,7 @@ const View = (() => {
 
     // 공격 이펙트: battle.fx 를 처음 본 순간 도트 효과로 바꿈
     for (const f of B.fx) if (!fxSeen.has(f)) {
-      PFX.fire(f, X(f.from), X(f.to), ground);
+      PFX.fire(f, X(f.from), X(f.to), ground, (f.r || 0) * sc);
       if (f.kind === "wind") continue;                                     // 선딜 시작 신호: 이펙트만
       if (f.kind === "boom") { Sound.sfx("boom"); shake = .4; parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
       if (f.kind === "march") { parts.push({ type: "boom", x: X(f.x), r: f.r * sc, color: f.color, t: .4, max: .4 }); continue; }
