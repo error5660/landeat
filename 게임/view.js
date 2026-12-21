@@ -25,7 +25,8 @@ const View = (() => {
     if (!box.clientWidth || !box.clientHeight) return;
     const k = Math.max(1, Math.floor(Math.min(box.clientHeight * dpr / 130, box.clientWidth * dpr / 340)));
     const w = Math.ceil(box.clientWidth * dpr / k), h = Math.ceil(box.clientHeight * dpr / k);
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const m = Math.min(2, k);   // 그림판은 m 배로 촘촘하게 (보스의 잔 도트용). 좌표는 그대로
+    if (cv.width !== w * m || cv.height !== h * m) { cv.width = w * m; cv.height = h * m; }
     cv.style.width = w * k / dpr + "px"; cv.style.height = h * k / dpr + "px";
     const g = cv.getContext("2d");
     g.imageSmoothingEnabled = false;
@@ -35,7 +36,7 @@ const View = (() => {
     const X = x => Math.round(pad + x / battle.fieldWidth * (w - pad * 2)), sc = (w - pad * 2) / battle.fieldWidth;
     const rect = (x, y, wd, ht, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(wd), Math.round(ht)); };
     shake = Math.max(0, shake - dt);
-    g.setTransform(1, 0, 0, 1, shake ? (Math.floor(t * 45) % 2 ? 2 : -2) : 0, 0);
+    g.setTransform(m, 0, 0, m, shake ? (Math.floor(t * 45) % 2 ? 2 : -2) * m : 0, 0);
     g.clearRect(0, 0, w, h);
     // 그림 배경은 낮은 해상도 도트판 뒤에 기기 해상도로 따로 그림 (선명하게)
     let back = box.querySelector(".back");
@@ -114,7 +115,7 @@ const View = (() => {
 
       const custom = assets[u.def.image], useCustom = custom?.complete && custom.naturalWidth;
       const img = useCustom ? custom : Art.sprite(u.def.sprite, u.def.color);
-      const size = Math.round(26 * (u.def.size || 1));
+      const size = img.boss ? img.width / 2 : Math.round(26 * (u.def.size || 1));   // 보스 그림은 제 칸 수 그대로
       const stopped = !!u.st.stop, phase = (t + s.i * .13);
       let dx = 0, dy = 0, squash = 0, rot = 0, glow = false;
       s.kind ||= motionOf(u.def);
@@ -168,9 +169,10 @@ const View = (() => {
       const top = sy - size - 3;
       if (u.hp < u.max) {
         const r = Math.max(0, u.hp / u.max), gr = Juice.ghost(s, r, dt);
-        rect(sx - 8, top, 16, 3, "#0b111c");
-        if (gr > r) rect(sx - 7, top + 1, 14 * gr, 1, u.side === "ally" ? "#b3e5fc" : "#ffcdd2");   // 밝은 잔상
-        rect(sx - 7, top + 1, 14 * r, 1, u.side === "ally" ? "#40c4ff" : "#ff5252");
+        const hw = img.boss ? 24 : 8, bw = hw * 2 - 2;
+        rect(sx - hw, top, hw * 2, 3, "#0b111c");
+        if (gr > r) rect(sx - hw + 1, top + 1, bw * gr, 1, u.side === "ally" ? "#b3e5fc" : "#ffcdd2");   // 밝은 잔상
+        rect(sx - hw + 1, top + 1, bw * r, 1, u.side === "ally" ? "#40c4ff" : "#ff5252");
       }
       if (u.shield > 0) { rect(sx - 8, top + 3, 16, 3, "#0b111c"); rect(sx - 7, top + 4, 14 * u.shield / u.shieldMax, 1, "#b0bec5"); }
       if (u.buff && Math.floor(t * 5) % 2) { rect(sx - 1, top - 10, 2, 5, "#ffd54f"); rect(sx - 3, top - 8, 6, 1, "#ffd54f"); }

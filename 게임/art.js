@@ -258,6 +258,9 @@ const Art = (() => {
   function sprite(key, color) {
     const k = key + color;
     if (cache[k]) return cache[k];
+    // 각성한 대왕은 대왕과 sprite 가 같고, 새싹은 식인꽃 여왕과 같아서 색으로 가름
+    const big = key === "king" && color === "#880e4f" ? "kingx" : key === "flytrap" && color !== "#c2185b" ? "" : key;
+    if (typeof BOSS_SIZE !== "undefined" && Object.hasOwn(BOSS_SIZE, big)) return cache[k] = bossSprite(big);
     const def = SPRITES[key] || SPRITES.buddy;
     const c = canvas(26, 26), g = c.getContext("2d");
     for (const [x, y, w, h, col] of def.p) {
@@ -283,6 +286,13 @@ const Art = (() => {
     }
     g.putImageData(img, 0, 0);
     return cache[k] = c;
+  }
+  // 보스: 미리 구운 큰 도트 그림(boss/*.png). 화면 크기의 2배 칸. 다 받기 전에는 빈 그림
+  function bossSprite(key) {
+    const n = BOSS_SIZE[key], c = canvas(n * 2, n * 2), pic = new Image();
+    pic.onload = () => c.getContext("2d").drawImage(pic, 0, 0);
+    c.boss = pic.src = `boss/${key}.png`;
+    return c;
   }
   // 피격 반짝임·정지 표현용 단색 실루엣
   function tint(src, color) {
@@ -513,7 +523,7 @@ const Art = (() => {
   const urls = new WeakMap();   // toDataURL 은 느려서 그림마다 한 번만
   function img(source, className = "px") {
     const n = new Image();
-    n.src = urls.get(source) || urls.set(source, source.toDataURL()).get(source); n.className = className; n.alt = "";
+    n.src = source.boss || urls.get(source) || urls.set(source, source.toDataURL()).get(source); n.className = source.boss ? className + " boss" : className; n.alt = "";
     return n;
   }
 

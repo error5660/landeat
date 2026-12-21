@@ -1,0 +1,2 @@
+// 게임/boss/만들기.js 가 만든 파일: 보스 그림이 있는 키와 화면 크기(그림은 2배 칸)
+const BOSS_SIZE = {"king":72,"kingx":88,"ram":84,"toadking":88,"jarlord":88,"tractor":82,"goblinlord":88,"kraken":90,"flytrap":88,"magpiequeen":88,"imugi":96,"skydragon":96,"leviathan":96,"blacktiger":92,"darkhaetae":94,"gumiho":96,"thunderbeast":90,"wormking":92,"skywhale":96,"frostking":90,"gatelord":88,"starcolossus":96,"elderwood":94,"whiteknight":80,"ashlord":90,"lavaking":94,"pharaoh":84,"ferryman":92,"highpriest":84,"icequeen":86,"voideye":90,"eclipse":94,"voidemperor":98};

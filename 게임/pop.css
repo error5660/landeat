@@ -179,3 +179,4 @@ dialog form[method="dialog"] button, dialog > button:last-child { background: va
 #rates, #rates *, #rate-list, #rate-list p { color: var(--ink); text-shadow: none; }
 #rates summary { cursor: pointer; font-weight: bold; }
 #g-tabs .tab.on { background: var(--c, var(--candy-pink)); }
+img.px.boss { image-rendering: auto; }   /* 큰 보스 그림은 작게 줄일 때 부드럽게 */
