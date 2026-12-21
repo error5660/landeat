@@ -31,7 +31,7 @@ h1 { font-size: 24px; letter-spacing: 1px; }
 .meter { height: 14px; background: #fff; border: 3px solid var(--ink); border-radius: 99px; overflow: hidden; box-shadow: inset 0 3px 0 #00000022; }
 .meter i { background: linear-gradient(#ffe97a, #ff9a2e); border-radius: 99px; box-shadow: inset 0 3px 0 #ffffff80; }
 .cur { background: #ffffff; color: var(--ink); text-shadow: none; border: 3px solid var(--ink); border-radius: 99px; box-shadow: inset 0 -3px 0 #00000018, 0 3px 0 var(--ink); padding: 2px 12px 2px 6px; }
-.cur b { color: var(--ink); text-shadow: none; }
+.cur b, .cur b.bump { color: var(--ink); text-shadow: none; }   /* bump(숫자 바뀔 때)의 흰 글자는 흰 알약에서 안 보임 */
 .cur.mats b { text-shadow: none; }
 .empty { background: #ffffff33; border: 3px dashed #ffffff99; }
 
